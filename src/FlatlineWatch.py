@@ -34,6 +34,8 @@ TEXT = {
  'etw_budget':'事件记录暂停：{used:.2f} / {budget:g} GiB',
  'etw_disk':'事件记录暂停：磁盘可用 {free:.2f} GiB',
  'restart_etw':'自动恢复，不抓转储',
+ 'restart_clean':'干净仅重启',
+ 'hint_clean':'确认冻结后（原生错误约 10 秒，或图表持续 30 秒不动）只重启任务管理器并切回 CPU 页，不保存图表、事件记录或负载数据。',
  'report':'打开最近候选报告',
  'hint_etw':'持续异常 30 秒后保存图表和循环事件记录，重启任务管理器，再生成候选分析。候选不代表已证明的原因。',
  'goal1_waiting':'等待微软更新', 'goal1_passed':'目标一已通过', 'goal1_failed':'目标一未通过',
@@ -61,6 +63,8 @@ TEXT = {
  'etw_budget':'Recording paused: {used:.2f} / {budget:g} GiB',
  'etw_disk':'Recording paused: {free:.2f} GiB disk free',
  'restart_etw':'Auto recover, no dumps',
+ 'restart_clean':'Clean restart only',
+ 'hint_clean':'After a confirmed freeze (native error in about 10 s, or charts unchanged for 30 s), only restarts Task Manager and returns it to the CPU page. No charts, event recording or load data are saved.',
  'report':'Open latest candidate report',
  'hint_etw':'After 30 seconds of suspected freezing, saves charts and circular events, restarts Task Manager, then reports candidates. Candidates are not proven causes.',
  'goal1_waiting':'Waiting for Windows Update', 'goal1_passed':'Goal 1 passed', 'goal1_failed':'Goal 1 failed',
@@ -85,11 +89,16 @@ class Watch(QWidget):
             self.settings.setValue('light_etw','true')
         if '--no-light-etw' in sys.argv:
             self.settings.setValue('light_etw','false')
+        if '--clean-restart' in sys.argv:
+            self.settings.setValue('clean_restart','true')
+        if '--no-clean-restart' in sys.argv:
+            self.settings.setValue('clean_restart','false')
         self.monitor=Monitor(query_trace='--query-trace' in sys.argv,
                              restart_only=self.settings.value('restart_only','false')=='true',
                              light_etw=self.settings.value('light_etw','false')=='true',
-                             etw_budget=etw_budget)
-        if self.monitor.light_etw:
+                             etw_budget=etw_budget,
+                             clean_restart=self.settings.value('clean_restart','false')=='true')
+        if self.monitor.light_etw or self.monitor.clean_restart:
             self.settings.setValue('restart_only','true')
         self.setWindowIcon(QIcon(str(ROOT/'assets/icon.png')))
         layout=QVBoxLayout(self)
@@ -135,7 +144,10 @@ class Watch(QWidget):
         self.setWindowTitle(self.text('title'));self.note.setText(self.text('hint_restart' if self.monitor.restart_only else 'hint'))
         if self.monitor.light_etw and self.monitor.restart_only:
             self.note.setText(self.text('hint_etw'))
-        mode_label=self.text('restart_etw' if self.monitor.light_etw else 'restart_only')
+        if self.monitor.clean_restart:
+            self.note.setText(self.text('hint_clean'))
+        mode_label=self.text('restart_clean' if self.monitor.clean_restart else
+                             'restart_etw' if self.monitor.light_etw else 'restart_only')
         self.restart_only.setText(mode_label);self.restart_only_action.setText(mode_label)
         self.folder.setText(self.text('folder'));self.show_action.setText(self.text('show'));self.quit_action.setText(self.text('quit'))
         self.report_action.setText(self.text('report'))
@@ -257,7 +269,7 @@ class Watch(QWidget):
         self.update_status()
     def refresh_restart_only(self):
         for control in (self.restart_only,self.restart_only_action):
-            control.blockSignals(True);control.setChecked(self.monitor.restart_only);control.setEnabled(not self.monitor.light_etw);control.blockSignals(False)
+            control.blockSignals(True);control.setChecked(self.monitor.restart_only);control.setEnabled(not (self.monitor.light_etw or self.monitor.clean_restart));control.blockSignals(False)
     def set_restart_only(self,checked):
         self.monitor.set_restart_only(checked)
         self.settings.setValue('restart_only','true' if self.monitor.restart_only else 'false')

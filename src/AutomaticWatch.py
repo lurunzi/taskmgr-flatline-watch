@@ -346,9 +346,16 @@ class Monitor:
     _mock_taskmgr_alive = True
 
     def __init__(self, query_trace=False, restart_only=False, light_etw=False,
-                 etw_budget=TRACE_BUDGET, output=None):
+                 etw_budget=TRACE_BUDGET, output=None, clean_restart=False):
+        # Clean restart-only: detect (native Taskmgr error listener + charts),
+        # restart and return to the CPU page. No circular ETW, load probe,
+        # chart/observation/heartbeat files or offline analysis; each incident
+        # folder holds only event.json.
+        self.clean_restart = bool(clean_restart)
+        if self.clean_restart:
+            light_etw = False
         # Lightweight ETW is separate from the origin debugger/dump monitor.
-        self.restart_only = bool(restart_only or light_etw)
+        self.restart_only = bool(restart_only or light_etw or self.clean_restart)
         self.light_etw = light_etw
         if output is not None:
             self.output = Path(output)
@@ -376,9 +383,10 @@ class Monitor:
         self.recorder = RollingRecorder(self.output, trace_budget=etw_budget) if light_etw else None
         self.recorder_retry_at = 0.0
         # Who loads the machine around a freeze; never started in tests.
-        self.load_probe = LoadProbe()
+        self.load_probe = None if self.clean_restart else LoadProbe()
         self.offline = OfflineProcessor() if light_etw else None
-        self.realtime = RealtimeConsumer() if light_etw else None
+        # The native fast trigger only listens to Taskmgr's own error provider.
+        self.realtime = RealtimeConsumer() if (light_etw or self.clean_restart) else None
         if self.realtime:
             self.realtime.register_goal_callbacks(
                 on_process_start=self.goal_manager.on_process_start,
@@ -480,7 +488,7 @@ class Monitor:
                     self.pending_navigation=(latest.parent,saved)
         if self.recorder:
             self.recorder.start()
-        if not is_test_environment():
+        if self.load_probe and not is_test_environment():
             self.load_probe.start()
 
     def reset_observations(self, reason='unspecified', detail=None):
@@ -589,7 +597,8 @@ class Monitor:
                       'origin_monitoring':sorted(self.origin.sessions), 'origin_error':self.origin_error,
                       'origin_mode':'query_trace' if self.origin.query_trace else 'procdump',
                       'light_etw':self.recorder.status() if self.recorder else {'state':'disabled'},
-                      'load_probe':self.load_probe.status(),
+                      'load_probe':self.load_probe.status() if self.load_probe else {'state':'disabled'},
+                      'clean_restart':self.clean_restart,
                       'incident_analysis':self.offline.status() if self.offline else {'status':'disabled'},
                       'realtime_consumer':self.realtime.status() if self.realtime else {'state':'disabled'},
                       'target_dll':self.target_dll,
@@ -992,7 +1001,7 @@ class Monitor:
             self.publish('stopped')
             return
         try:
-            if not is_test_environment():
+            if self.load_probe and not is_test_environment():
                 self.load_probe.start()  # idempotent; resumes after a pause
             if self.recorder:
                 rec_state = self.recorder.status()['state']
@@ -1003,7 +1012,7 @@ class Monitor:
                     # disable light ETW for the rest of the session.
                     self.recorder_retry_at = now + RECORDER_RETRY_SECONDS
                     self.recorder.start()
-            if self.realtime and self.light_etw:
+            if self.realtime and (self.light_etw or self.clean_restart):
                 rt_state = self.realtime.status().get('state')
                 if rt_state in ('stopped', 'failed', 'error'):
                     try:
@@ -1264,7 +1273,7 @@ class Monitor:
     def restart_now(self, sample, target, trigger_kind='visual', native_error=None, corroboration_seconds=None):
         folder = self.output/('restart-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
         folder.mkdir()
-        if self.realtime:
+        if self.realtime and not self.clean_restart:
             try:
                 write_json(folder/'heartbeat.json', {
                     'schema_version': 1,
@@ -1308,6 +1317,8 @@ class Monitor:
 
     def capture_load(self, folder):
         # Evidence only: a probe failure must never delay or block recovery.
+        if not self.load_probe:
+            return
         try:
             self.load_probe.capture(folder)
         except Exception:
@@ -1342,7 +1353,7 @@ class Monitor:
 
     def set_restart_only(self, value):
         # Light daily recording never implicitly enables the old debugger mode.
-        self.restart_only = bool(value or self.light_etw)
+        self.restart_only = bool(value or self.light_etw or self.clean_restart)
         if self.restart_only:
             # Detaching can take seconds; never block the tray on it.
             threading.Thread(target=self.origin.cancel_all,daemon=True).start()
@@ -1706,7 +1717,8 @@ class Monitor:
             self.recorder.stop()
         if self.realtime:
             self.realtime.stop()
-        self.load_probe.stop()
+        if self.load_probe:
+            self.load_probe.stop()
         self.reset_observations('monitor_stopped')
         self.last_status_write = 0
         self.publish('stopped')

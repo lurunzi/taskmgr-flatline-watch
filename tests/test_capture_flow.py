@@ -171,6 +171,27 @@ class CaptureFlowTests(unittest.TestCase):
             self.assertEqual(monitor.capture_result,'recovered')
             self.assertIsNone(monitor.retry)
 
+    def test_clean_restart_writes_only_event_json(self):
+        with tempfile.TemporaryDirectory() as directory,              patch.object(watch,'OUTPUT',Path(directory)),              patch.object(watch.time,'monotonic',return_value=1000) as clock,              patch.object(watch,'write_dump') as dump,              patch.object(watch,'restart_taskmgr',return_value={'status':'restarted','new_pid':9876}) as restart:
+            monitor=watch.Monitor(light_etw=True,clean_restart=True)
+            self.assertTrue(monitor.restart_only)
+            self.assertFalse(monitor.light_etw)
+            self.assertIsNone(monitor.recorder)
+            self.assertIsNone(monitor.offline)
+            self.assertIsNone(monitor.load_probe)
+            self.assertIsNotNone(monitor.realtime)  # native fast trigger stays
+            for t in range(0,34,2):
+                clock.return_value=1000+t
+                monitor.accept({'state':'captured','pid':4321,'hwnd':123,'geometry':[[0,0,75,50]]*33,
+                                'total':graph(),'cores':graph(15+t%8,wave=True)})
+            monitor.dump_thread.join(timeout=3)
+            restart.assert_called_once_with(4321,123)
+            dump.assert_not_called()
+            event=Path(monitor.last_event)
+            self.assertEqual(sorted(p.name for p in event.iterdir()),['event.json'])
+            self.assertEqual(monitor.state['load_probe'],{'state':'disabled'})
+            self.assertTrue(monitor.state['clean_restart'])
+
     def test_restart_only_restarts_without_graphs_or_dumps(self):
         with tempfile.TemporaryDirectory() as directory,              patch.object(watch,'OUTPUT',Path(directory)),              patch.object(watch.time,'monotonic',return_value=1000) as clock,              patch.object(watch,'write_dump') as dump,              patch.object(watch,'validate_full_dump') as validate,              patch.object(watch,'storage_available',return_value=False),              patch.object(watch,'restart_taskmgr',return_value={'status':'restarted','new_pid':9876}) as restart:
             monitor=watch.Monitor(restart_only=True)
