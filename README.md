@@ -27,6 +27,12 @@ The [summary report](docs/summary-20261101.md) gives the whole investigation on 
 
 The [roadmap](docs/roadmap.md) defines when the flatline problem counts as resolved, gives the status of each workstream, records a critical review of the work so far and lists the next actions in order. Its main finding: the detector flags a candidate only after the total line has been flat for 11–14 seconds, so the "before-first" analysis window lies inside the freeze rather than before it. Task Manager's own ETW provider `Microsoft.Windows.Taskmgr` reports failures with their HRESULT without a debugger; a probe now checks whether `0x8007139F` marks each freeze, before any pixel-based reanalysis.
 
+## Load probe at freeze time and light ETW revival (29 November 2026)
+
+- **Who loads the machine around a freeze**: `src/LoadProbe.py` takes one `NtQuerySystemInformation(SystemProcessInformation)` snapshot per second (no PowerShell, WMI, debugger or extra ETW session; about 25–30 ms per sample on this machine with ~830 processes and ~21,000 threads) and keeps the last two minutes in memory. On each confirmed freeze, in restart-only and capture mode alike, it writes `load-before.json` to the incident folder before recovery, keeps sampling for 60 s through the restart, then writes `load-after.json` and `load-summary.json`. The summary ranks processes by CPU core-seconds, new threads, process starts (also by parent), hard faults and I/O for the last 30 s before the trigger and for the 60 s after it, with system CPU, DPC, interrupt, commit charge and `tick_lag_ms`. `tick_lag_ms` is how late the normal-priority sampler woke: a proxy for starved ordinary threads, not a mouse or keyboard latency measurement. Rankings are temporal association, not proof of cause. `status.json` shows the latest headline under `load_probe`.
+- **Light ETW recorder no longer dies on one timeout**: on 25 November 2026 at 20:36 UTC the recorder's re-arm baseline (`Get-CimInstance Win32_Process` through PowerShell, 10 s limit) timed out. `tick()` only restarted a `stopped` recorder, so the `error` state was terminal and every later `restart-*` folder repeated that stale `TimeoutExpired` without any ETW evidence. The process baseline now comes from the same native snapshot (same fields, about 50 ms instead of about 1 s idle) and an `error` recorder is retried every 5 minutes.
+- **Validation**: `tools\ci-local.ps1` runs 293 tests; one fails: `test_installed_dll_matches_a_pinned_build`, because Windows Update installed a new `TaskManagerDataLayer.dll` (SHA-256 `384ee66e…94e6`, OS build 26200.9974) on 11 November 2026 that is not yet pinned in the address-chain table. This change does not cause that failure. The Goal 1 run on that file (`fix-verification\goal1-20261111-140903`) still found both query defects (verdict FAIL).
+
 ## A7 live address-chain tracing fixes and N1 tally correction (1 November 2026)
 
 To resolve debugger session crashes during live query tracing, capture conflict breakpoint identities, close ETW hand-back recording gaps, and safeguard incident analysis against cross-incident directory contamination:
@@ -383,6 +389,12 @@ Sources: [Microsoft ProcDump documentation](https://learn.microsoft.com/en-us/sy
 ## 路线图（2026-10-25）
 
 [路线图](docs/roadmap.md#zh)规定平线问题怎样算解决，列出各工作线现状、对已有工作的批判性审查和按顺序的下一步行动。主要发现：检测器在总图已平 11–14 秒后才判为候选，因此"平线前"分析窗口落在冻结期内，而不是冻结之前。任务管理器自带的 ETW 提供程序 `Microsoft.Windows.Taskmgr` 无需调试器即可报告带 HRESULT 的故障；现在先用探测会话检验每次冻结是否都伴随 `0x8007139F`，再决定是否做基于像素的重新分析。
+
+## 冻结时负载探针与轻量 ETW 恢复（2026 年 11 月 29 日）
+
+- **冻结前后谁在占用电脑**：`src/LoadProbe.py` 每秒调用一次 `NtQuerySystemInformation(SystemProcessInformation)` 取快照，不用 PowerShell、WMI、调试器或额外 ETW 会话；本机约 830 个进程、约 21,000 个线程，每次采样约 25–30 ms。内存中保留最近两分钟。每次确认冻结（只重启模式与取证模式都一样）时，在恢复前把 `load-before.json` 写入事件目录，并在重启期间继续采样 60 秒，然后写 `load-after.json` 和 `load-summary.json`。摘要分别对触发前 30 秒和触发后 60 秒，按 CPU 核·秒、新建线程、进程启动（含按父进程统计）、硬缺页和 I/O 排序，并给出系统 CPU、DPC、中断、提交内存和 `tick_lag_ms`。`tick_lag_ms` 是普通优先级采样线程迟醒的时间，用来近似普通线程得不到调度，不是鼠标或键盘延迟的测量。排名只表示时间上的关联，不证明因果。`status.json` 的 `load_probe` 下显示最新一行摘要。
+- **轻量 ETW 记录器不再因一次超时而停摆**：2026-11-25 20:36 UTC，记录器重新布防时的基线（经 PowerShell 调用 `Get-CimInstance Win32_Process`，限时 10 秒）超时。`tick()` 只重启状态为 `stopped` 的记录器，`error` 成了终态，此后每个 `restart-*` 目录都只重复这条旧的 `TimeoutExpired`，没有 ETW 证据。现在进程基线改用同一原生快照（字段不变，约 50 ms，原来空闲时约 1 秒），处于 `error` 的记录器每 5 分钟重试一次。
+- **验证**：`tools\ci-local.ps1` 共 293 项测试，1 项失败：`test_installed_dll_matches_a_pinned_build`。原因是 Windows 更新在 2026-11-11 装了新的 `TaskManagerDataLayer.dll`（SHA-256 `384ee66e…94e6`，系统版本 26200.9974），地址链表还没有录入它；与本次改动无关。对该文件运行的目标一验证（`fix-verification\goal1-20261111-140903`）仍检出两个查询缺陷（判定 FAIL）。
 
 ## A7 现场地址链追踪修复与 N1 统计更正（2026 年 11 月 1 日）
 

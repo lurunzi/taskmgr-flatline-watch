@@ -114,7 +114,7 @@
       "lane": "watcher",
       "col": 4,
       "type": "backend",
-      "label": "Save ETW",
+      "label": "Save ETW + load",
       "sublabel": "wait at most 2 s",
       "width": 150
     },
@@ -142,7 +142,7 @@
       "col": 4,
       "type": "database",
       "label": "Incident evidence",
-      "sublabel": "ETL, heartbeat, charts",
+      "sublabel": "ETL, load, heartbeat",
       "width": 150
     },
     {

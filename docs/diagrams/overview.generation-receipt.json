@@ -1,6 +1,6 @@
 {
-  "date": "2026-10-30",
-  "purpose": "Boot auto-launch Task Manager and navigate off-page instances back to CPU logical processors (A10).",
+  "date": "2026-11-29",
+  "purpose": "Add the load probe (who loads the machine around a freeze) to the incident-preservation step.",
   "generator": {
     "name": "Archify",
     "version": "2.17.0-dev.1",
@@ -11,25 +11,26 @@
   "quality_profile": "showcase",
   "correction_rounds": 1,
   "corrections": [
-    "Boot auto-launch on desktop ready with SW_SHOWNOACTIVATE, 2 min waiting off-page navigation with A8 backoff, 10 min user closure cooldown, and idle floor corroboration with native 0x8007139F or visible CPU (A11)."
+    "Boot auto-launch on desktop ready with SW_SHOWNOACTIVATE, 2 min waiting off-page navigation with A8 backoff, 10 min user closure cooldown, and idle floor corroboration with native 0x8007139F or visible CPU (A11).",
+    "2026-11-29: \"Save ETW\" became \"Save ETW + load\"; incident evidence lists load files. visual-check reports viewer/viewport-overflow (scrollHeight 927 > 900) in 3 viewports for both the new and the unchanged HEAD specification, so the overflow predates this change; canonical PNG exports were inspected instead."
   ],
   "diagrams": [
     {
       "language": "en",
       "specification": {
         "file": "overview.en.workflow.json",
-        "sha256": "3ca23e2243e9d01485997c6fbe364c027f470e6cea1e8bc21ab3fdd14e982860",
-        "bytes": 5599
+        "sha256": "cd2c3cbd6a96c23677dc2e856f9d608b496bf830495919e069d897f41121a5c8",
+        "bytes": 5603
       },
       "artifact": {
         "file": "overview.en.html",
-        "sha256": "a061695c5365317beb0f75b2b56fb594bf59c3a1e485d1460abdbebcb35f756d",
-        "bytes": 813838,
+        "sha256": "7f3b24941e2c963bc2f0ae15a267545c8d1b096463cce0f85682f78c5cb91919",
+        "bytes": 717265,
         "committed": false
       },
       "validation": {
         "delivery_ok": true,
-        "browser_status": "pass"
+        "browser_status": "fail: viewer/viewport-overflow (pre-existing, see corrections)"
       },
       "browser_viewports": [
         "1440x900",
@@ -37,20 +38,20 @@
         "1920x1080",
         "2048x1320"
       ],
-      "visual_review": "English light and Chinese dark canonical exports inspected by Antigravity; labels and routes readable without clipping.",
+      "visual_review": "2026-11-29: Chinese light canonical PNG inspected by Claude Code; labels readable without clipping.",
       "exports": [
         {
           "file": "overview.en.light.png",
-          "sha256": "c8be54114108381159a4ad380f8f1f634b5e33a32be5cae7044ce331d72e9d94",
-          "bytes": 592458,
+          "sha256": "996717a9c89d4e214fea38d41f96ac5afea65c052e32cf92604e1523be43bfa3",
+          "bytes": 580300,
           "theme": "light",
           "pixels": "4828x2608",
           "canonical": true
         },
         {
           "file": "overview.en.dark.png",
-          "sha256": "59d91624ceae541884a7849de265d51fac392d1ff34bf304407441ff37d0ae57",
-          "bytes": 605707,
+          "sha256": "298d1df68b5cc0e7dcd6a87a9ca020f0578d2d9be5b0d102019be02efbb88156",
+          "bytes": 594420,
           "theme": "dark",
           "pixels": "4828x2608",
           "canonical": true
@@ -61,18 +62,18 @@
       "language": "zh",
       "specification": {
         "file": "overview.zh.workflow.json",
-        "sha256": "134d167904cbb68135c2ceb14b1b9865e846c0db182afc54d54ecdca0ad0428d",
-        "bytes": 5697
+        "sha256": "d76a17a145ca1fd3cce4f5564a447e7c54dca73a94f60218881b0f8b106000f4",
+        "bytes": 5699
       },
       "artifact": {
         "file": "overview.zh.html",
-        "sha256": "ce725a7d6c52543f2f7cff39c3acb9c98dbd3a4a89cb643cab692bd46ca4bb7c",
-        "bytes": 813620,
+        "sha256": "c2755c2beae289547d61e9f6cf686ba8c3af60dd6763a2958c71ef845b3ad267",
+        "bytes": 717045,
         "committed": false
       },
       "validation": {
         "delivery_ok": true,
-        "browser_status": "pass"
+        "browser_status": "fail: viewer/viewport-overflow (pre-existing, see corrections)"
       },
       "browser_viewports": [
         "1440x900",
@@ -80,20 +81,20 @@
         "1920x1080",
         "2048x1320"
       ],
-      "visual_review": "English light and Chinese dark canonical exports inspected by Antigravity; labels and routes readable without clipping.",
+      "visual_review": "2026-11-29: Chinese light canonical PNG inspected by Claude Code; labels readable without clipping.",
       "exports": [
         {
           "file": "overview.zh.light.png",
-          "sha256": "1a25df697d4a7254a0e2647c2c1cdcdaed772f663421c2e223beff1398aec9ec",
-          "bytes": 616413,
+          "sha256": "ff8b1f081566759a43c2afec554555b7f98030197754797e2db7b32304a4ecf5",
+          "bytes": 616288,
           "theme": "light",
           "pixels": "4488x2608",
           "canonical": true
         },
         {
           "file": "overview.zh.dark.png",
-          "sha256": "04dfb57d4bfe0f7341156a41bf5cc477a0df43960d05dd1744cbeffd001e599a",
-          "bytes": 626939,
+          "sha256": "e4cfafaaa80cac9988e3338500de991746dfcf56e1407184587de7128e9aa903",
+          "bytes": 626413,
           "theme": "dark",
           "pixels": "4488x2608",
           "canonical": true
@@ -106,5 +107,5 @@
     "node <archify>/bin/archify.mjs visual-check <out>/overview.<lang>.html --json",
     "node tools/archify-export-png.mjs <out>/overview.<lang>.html light|dark docs/diagrams/overview.<lang>.<theme>.png"
   ],
-  "local_artifacts": ".local/overview.<lang>.html and delivery/visual/export receipts"
+  "local_artifacts": ".local/diagrams-20261129/overview.<lang>.html and delivery/visual receipts"
 }

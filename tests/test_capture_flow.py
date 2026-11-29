@@ -183,7 +183,9 @@ class CaptureFlowTests(unittest.TestCase):
             dump.assert_not_called();validate.assert_not_called()
             event=Path(monitor.last_event)
             self.assertTrue(event.name.startswith('restart-'))
-            self.assertEqual(sorted(p.name for p in event.iterdir()),['event.json'])
+            # No graphs or dumps; the light load probe files are the only extras.
+            self.assertEqual(sorted(p.name for p in event.iterdir()),
+                             ['event.json','load-after.json','load-before.json','load-summary.json'])
             record=json.loads((event/'event.json').read_text(encoding='utf-8'))
             self.assertEqual(record['classification'],'restart_only')
             self.assertEqual(record['recovery']['status'],'restarted')

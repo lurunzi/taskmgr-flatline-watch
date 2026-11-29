@@ -18,6 +18,8 @@ import time
 import uuid
 from pathlib import Path
 
+from LoadProbe import process_baseline
+
 PROVIDER = 'Microsoft-Windows-Kernel-Process'
 GUID = '{22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716}'
 TASKMGR_PROVIDER = 'Microsoft.Windows.Taskmgr'
@@ -517,16 +519,11 @@ class Session:
     def baseline(self, final=False):
         # Baseline identifies pre-existing processes. Creation time prevents PID
         # reuse; missing paths remain unknown. Never collect command-line secrets.
-        command = "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); " \
-            "@(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,ExecutablePath,Name," \
-            "@{n='CreateTime';e={$_.CreationDate.ToUniversalTime().ToString('o')}}) | ConvertTo-Json -Depth 3"
+        # One native snapshot (~50 ms) replaces PowerShell + WMI, which took
+        # ~1 s idle and timed out at 10 s on 2026-11-25, killing the recorder.
         prefix = 'end_baseline' if final else 'baseline'
         self.save(**{prefix+'_begin_qpc':qpc()})
-        result = subprocess.run(['powershell.exe','-NoProfile','-Command',command],
-                                capture_output=True,timeout=self.baseline_timeout,creationflags=subprocess.CREATE_NO_WINDOW)
-        if result.returncode:
-            raise RuntimeError('process baseline failed')
-        data = json.loads(result.stdout.decode('utf-8-sig'))
+        data = process_baseline()
         name = 'end-baseline.json' if final else 'baseline.json'
         (self.folder/name).write_text(json.dumps(data,indent=2)+'\n',encoding='utf-8')
         self.save(**{prefix+'_end_qpc':qpc()})

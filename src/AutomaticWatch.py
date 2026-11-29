@@ -26,6 +26,7 @@ from RealtimeTrace import RealtimeConsumer, re_enable_session_provider
 from IncidentWatch import Observations, OfflineProcessor, SNAPSHOT_WAIT_SECONDS, mark_recovery
 from IncidentAnalysis import record_outside_flatline
 from GoalAutomation import GoalAutomationManager
+from LoadProbe import LoadProbe
 
 ROOT = Path(__file__).resolve().parents[1]
 REAL_OUTPUT = Path('D:/TaskmgrFreezeCaptures').resolve()
@@ -64,6 +65,8 @@ RETRY_LIMIT = 3
 RETRY_INTERVAL = 30
 CAPTURE_COOLDOWN = 600
 RESTART_COOLDOWN = 60
+# A recorder that failed to re-arm is retried instead of staying dead.
+RECORDER_RETRY_SECONDS = 300
 BLIND_BACKOFF_SCHEDULE = (120, 300, 600, 1200, 1800)
 MAX_BLIND_RETRIES_PER_HOUR = 4
 USER_CLOSED_COOLDOWN_SECONDS = 600  # 10 min wait after user closes Taskmgr to avoid focus fighting
@@ -371,6 +374,9 @@ class Monitor:
         self.frames = deque(maxlen=61 if light_etw else 31)
         self.observations = Observations()
         self.recorder = RollingRecorder(self.output, trace_budget=etw_budget) if light_etw else None
+        self.recorder_retry_at = 0.0
+        # Who loads the machine around a freeze; never started in tests.
+        self.load_probe = LoadProbe()
         self.offline = OfflineProcessor() if light_etw else None
         self.realtime = RealtimeConsumer() if light_etw else None
         if self.realtime:
@@ -474,6 +480,8 @@ class Monitor:
                     self.pending_navigation=(latest.parent,saved)
         if self.recorder:
             self.recorder.start()
+        if not is_test_environment():
+            self.load_probe.start()
 
     def reset_observations(self, reason='unspecified', detail=None):
         self.detector.reset()
@@ -581,6 +589,7 @@ class Monitor:
                       'origin_monitoring':sorted(self.origin.sessions), 'origin_error':self.origin_error,
                       'origin_mode':'query_trace' if self.origin.query_trace else 'procdump',
                       'light_etw':self.recorder.status() if self.recorder else {'state':'disabled'},
+                      'load_probe':self.load_probe.status(),
                       'incident_analysis':self.offline.status() if self.offline else {'status':'disabled'},
                       'realtime_consumer':self.realtime.status() if self.realtime else {'state':'disabled'},
                       'target_dll':self.target_dll,
@@ -983,8 +992,17 @@ class Monitor:
             self.publish('stopped')
             return
         try:
-            if self.recorder and self.recorder.status()['state']=='stopped':
-                self.recorder.start()
+            if not is_test_environment():
+                self.load_probe.start()  # idempotent; resumes after a pause
+            if self.recorder:
+                rec_state = self.recorder.status()['state']
+                if rec_state == 'stopped':
+                    self.recorder.start()
+                elif rec_state == 'error' and now >= self.recorder_retry_at:
+                    # One transient failure (e.g. a re-arm timeout) must not
+                    # disable light ETW for the rest of the session.
+                    self.recorder_retry_at = now + RECORDER_RETRY_SECONDS
+                    self.recorder.start()
             if self.realtime and self.light_etw:
                 rt_state = self.realtime.status().get('state')
                 if rt_state in ('stopped', 'failed', 'error'):
@@ -1230,6 +1248,7 @@ class Monitor:
                     (folder/f'{i:02d}-{key}.png').write_bytes(data)
         write_json(folder/'event.json',evidence)
         if not verification:
+            self.capture_load(folder)
             self.last_capture = time.monotonic()
             self.last_capture_target = target
             if getattr(self, 'goal_manager', None):
@@ -1266,6 +1285,7 @@ class Monitor:
         if corroboration_seconds is not None:
             record['visual_corroboration_seconds'] = round(corroboration_seconds, 1)
         write_json(folder/'event.json',record)
+        self.capture_load(folder)
         self.last_capture = time.monotonic()
         self.last_capture_target = target
         if getattr(self, 'goal_manager', None):
@@ -1285,6 +1305,13 @@ class Monitor:
                                             args=(folder,record,frames,observation),daemon=False)
         self.dump_thread.start()
         self.publish('recovering',taskmgr_pid=sample['pid'])
+
+    def capture_load(self, folder):
+        # Evidence only: a probe failure must never delay or block recovery.
+        try:
+            self.load_probe.capture(folder)
+        except Exception:
+            pass
 
     def restart_with_trace(self, folder, record, frames, observation):
         ready = None
@@ -1672,6 +1699,7 @@ class Monitor:
             self.recorder.stop()
         if self.realtime:
             self.realtime.stop()
+        self.load_probe.stop()
         self.reset_observations('monitor_stopped')
         self.last_status_write = 0
         self.publish('stopped')

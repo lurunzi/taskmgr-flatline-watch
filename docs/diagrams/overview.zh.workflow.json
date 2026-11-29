@@ -114,7 +114,7 @@
       "lane": "watcher",
       "col": 4,
       "type": "backend",
-      "label": "请求保存事件",
+      "label": "保存事件与负载",
       "sublabel": "最多等待两秒",
       "width": 150
     },
@@ -142,7 +142,7 @@
       "col": 4,
       "type": "database",
       "label": "异常证据",
-      "sublabel": "ETL、心跳、图表",
+      "sublabel": "ETL、负载、心跳",
       "width": 150
     },
     {
