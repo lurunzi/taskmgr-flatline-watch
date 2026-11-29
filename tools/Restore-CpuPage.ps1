@@ -98,15 +98,28 @@ function Activate-Element($element) {
 function Test-Stale($record) {
     return $record.Exception.GetBaseException() -is [System.Windows.Automation.ElementNotAvailableException]
 }
-# Fetch all names in one cached request; reading Current.Name per element is a
-# cross-process call each and was slow on large pages such as Processes.
-function Find-Named($pattern) {
+# Navigation entries are list or tab items. Asking Taskmgr for those types
+# filters on its side, so the Processes list is never copied out. The whole
+# tree is read only as a fallback (condition $null), at most every 2 s.
+$navCondition=New-Object System.Windows.Automation.OrCondition(
+    [System.Windows.Automation.Condition[]]@(
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::ListItem)),
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::TabItem))))
+function Kind($element) {
+    try { return $element.Cached.ControlType.ProgrammaticName -replace '^ControlType\.','' } catch {}
+    try { return $element.Current.ControlType.ProgrammaticName -replace '^ControlType\.','' } catch { return '?' }
+}
+# Fetch names and types in one cached request; reading Current.* per element
+# is a cross-process call each.
+function Find-Named($pattern, $condition=$navCondition) {
+    if ($null -eq $condition) { $condition=[System.Windows.Automation.Condition]::TrueCondition }
     $cache=New-Object System.Windows.Automation.CacheRequest
     $cache.Add([System.Windows.Automation.AutomationElement]::NameProperty)
+    $cache.Add([System.Windows.Automation.AutomationElement]::ControlTypeProperty)
     $cache.TreeScope=[System.Windows.Automation.TreeScope]::Element
     $cache.Push()
     try {
-        $elements=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+        $elements=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,$condition)
     } catch {
         if (-not (Test-Stale $_)) { throw }
         return @()  # The tree changes while a page switches; poll again.
@@ -125,8 +138,15 @@ function Save-Diagnostics($exitCode) {
         $cache.Add([System.Windows.Automation.AutomationElement]::ControlTypeProperty)
         $cache.TreeScope = [System.Windows.Automation.TreeScope]::Element
         $cache.Push()
+        # Navigation-type elements only: a full dump would read the whole
+        # process list at the moment the user is already waiting.
+        $scope = 'list_and_tab_items'
         try {
-            $allElements = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+            $allElements = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $navCondition)
+            if ($allElements.Count -eq 0) {
+                $scope = 'children'
+                $allElements = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+            }
         } catch {
             $allElements = @()
         } finally {
@@ -148,6 +168,7 @@ function Save-Diagnostics($exitCode) {
             exit_code = $exitCode
             target_pid = $TargetPid
             timestamp = (Get-Date).ToUniversalTime().ToString('o')
+            scope = $scope
             elements_count = $allElements.Count
             elements_sample = $sample
         }
@@ -159,24 +180,24 @@ function Save-Diagnostics($exitCode) {
 # Find Performance with a provider-side name condition and FindFirst. The old
 # full-tree FindAll every 250 ms copied thousands of process-list elements
 # out of the high-priority Taskmgr UI thread while it sat on Processes; on
-# 2026-11-29 one attempt timed out after 30 s. A full enumeration remains
-# only as a fallback, at most once every 2 s.
+# 2026-11-29 one attempt timed out after 30 s.
 $performanceNames=@('Performance',([string][char]0x6027+[char]0x80fd))
 $performanceCondition=New-Object System.Windows.Automation.OrCondition(
     [System.Windows.Automation.Condition[]]@($performanceNames | ForEach-Object {
         New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,$_) }))
+$performance=('^(Performance|{0})$' -f ([string][char]0x6027+[char]0x80fd))
 function Activate-Performance {
     $deadline=$clock.ElapsedMilliseconds+8000
     $nextFallback=$clock.ElapsedMilliseconds+3000
     do {
         try {
             $element=$root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$performanceCondition)
-            if ($element -and (Activate-Element $element)) { Step 'performance'; return $true }
+            if ($element -and (Activate-Element $element)) { Step ('performance type={0}' -f (Kind $element)); return $true }
         } catch { if (-not (Test-Stale $_)) { throw } }
         if ($clock.ElapsedMilliseconds -ge $nextFallback) {
             $nextFallback=$clock.ElapsedMilliseconds+2000
-            foreach ($element in (Find-Named $performance)) {
-                try { if (Activate-Element $element) { Step 'performance-fallback'; return $true } }
+            foreach ($element in (Find-Named $performance $null)) {
+                try { if (Activate-Element $element) { Step ('performance-fallback type={0}' -f (Kind $element)); return $true } }
                 catch { if (-not (Test-Stale $_)) { throw } }
             }
         }
@@ -185,20 +206,25 @@ function Activate-Performance {
     Step 'performance-not-found'
     return $false
 }
-$performance=('^(Performance|{0})$' -f ([string][char]0x6027+[char]0x80fd))
 if (-not (Activate-Performance)) {
     Save-Diagnostics 2
     exit 2
 }
 
-$cpuPattern = '^(CPU(\s|$)|中央处理器|Cpu)'
+# The CPU tile's name carries live values ("CPU 12% 3.5 GHz"), so it is
+# matched by prefix among list/tab items; the whole tree only as a fallback.
+$cpuPattern = '^(CPU(\s|$)|' + ([string][char]0x4e2d+[char]0x592e+[char]0x5904+[char]0x7406+[char]0x5668) + '|Cpu)'
 $foundCpu = $false
 $cpuDeadline = $clock.ElapsedMilliseconds + 8000
+$nextCpuFallback = $clock.ElapsedMilliseconds + 3000
 while ($clock.ElapsedMilliseconds -lt $cpuDeadline) {
-    foreach ($element in (Find-Named $cpuPattern)) {
+    $fallback = $clock.ElapsedMilliseconds -ge $nextCpuFallback
+    if ($fallback) { $nextCpuFallback = $clock.ElapsedMilliseconds + 2000 }
+    $candidates = if ($fallback) { Find-Named $cpuPattern $null } else { Find-Named $cpuPattern }
+    foreach ($element in $candidates) {
         try {
             if (Activate-Element $element) {
-                Step 'cpu'
+                Step ('{0} type={1}' -f $(if ($fallback) { 'cpu-fallback' } else { 'cpu' }),(Kind $element))
                 $foundCpu = $true
                 break
             }
