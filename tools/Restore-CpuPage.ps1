@@ -113,19 +113,6 @@ function Find-Named($pattern) {
     } finally { $cache.Pop() }
     return @($elements | Where-Object { $_.Cached.Name -match $pattern })
 }
-function Activate-First($pattern, $label) {
-    $deadline=$clock.ElapsedMilliseconds+8000
-    do {
-        foreach ($element in (Find-Named $pattern)) {
-            try {
-                if (Activate-Element $element) { Step $label; return $true }
-            } catch { if (-not (Test-Stale $_)) { throw } }
-        }
-        Start-Sleep -Milliseconds 250
-    } while ($clock.ElapsedMilliseconds -lt $deadline)
-    Step "$label-not-found"
-    return $false
-}
 function Save-Diagnostics($exitCode) {
     if (-not $DiagnoseFolder) { return }
     try {
@@ -169,8 +156,37 @@ function Save-Diagnostics($exitCode) {
     } catch {}
 }
 
+# Find Performance with a provider-side name condition and FindFirst. The old
+# full-tree FindAll every 250 ms copied thousands of process-list elements
+# out of the high-priority Taskmgr UI thread while it sat on Processes; on
+# 2026-11-29 one attempt timed out after 30 s. A full enumeration remains
+# only as a fallback, at most once every 2 s.
+$performanceNames=@('Performance',([string][char]0x6027+[char]0x80fd))
+$performanceCondition=New-Object System.Windows.Automation.OrCondition(
+    [System.Windows.Automation.Condition[]]@($performanceNames | ForEach-Object {
+        New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,$_) }))
+function Activate-Performance {
+    $deadline=$clock.ElapsedMilliseconds+8000
+    $nextFallback=$clock.ElapsedMilliseconds+3000
+    do {
+        try {
+            $element=$root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$performanceCondition)
+            if ($element -and (Activate-Element $element)) { Step 'performance'; return $true }
+        } catch { if (-not (Test-Stale $_)) { throw } }
+        if ($clock.ElapsedMilliseconds -ge $nextFallback) {
+            $nextFallback=$clock.ElapsedMilliseconds+2000
+            foreach ($element in (Find-Named $performance)) {
+                try { if (Activate-Element $element) { Step 'performance-fallback'; return $true } }
+                catch { if (-not (Test-Stale $_)) { throw } }
+            }
+        }
+        Start-Sleep -Milliseconds 250
+    } while ($clock.ElapsedMilliseconds -lt $deadline)
+    Step 'performance-not-found'
+    return $false
+}
 $performance=('^(Performance|{0})$' -f ([string][char]0x6027+[char]0x80fd))
-if (-not (Activate-First $performance 'performance')) {
+if (-not (Activate-Performance)) {
     Save-Diagnostics 2
     exit 2
 }
@@ -190,9 +206,10 @@ while ($clock.ElapsedMilliseconds -lt $cpuDeadline) {
     }
     if ($foundCpu) { break }
     if ($clock.ElapsedMilliseconds -gt ($cpuDeadline - 5500)) {
-        foreach ($pEl in (Find-Named $performance)) {
-            try { Activate-Element $pEl | Out-Null } catch {}
-        }
+        try {
+            $pEl=$root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$performanceCondition)
+            if ($pEl) { Activate-Element $pEl | Out-Null }
+        } catch {}
     }
     Start-Sleep -Milliseconds 250
 }
