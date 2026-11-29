@@ -242,10 +242,8 @@
         "自启接管与离页切回：SW_SHOWNOACTIVATE 桌面就绪打开，waiting 满 2 分钟 A8 退避切回",
         "闲置图底印证：空图或距底 <= 2 像素须经 0x8007139F 或 >= 3 像素可见 CPU 印证",
         "快速恢复与看门狗：0x8007139F 经 10 秒平直印证；15 秒断流幂等重启用与缺口记入",
-        "视觉兜底：30 秒总图停滞在无原生信号时兜底恢复",
-        "双源循环 ETW：内核进程 + Taskmgr 错误级（128 MB）",
-        "记录触发方式：native_fast / visual / both 及印证时长",
-        "数据层心跳：CurrentUpdateCycle 过滤记录与时序比对",
+        "视觉兜底：30 秒总图停滞时恢复；记录触发方式 native_fast / visual / both",
+        "双源循环 ETW：内核进程 + Taskmgr 错误级（128 MB）+ CurrentUpdateCycle 心跳",
         "不挂调试器，不写转储；前后独立排行与对照"
       ]
     }

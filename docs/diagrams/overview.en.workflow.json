@@ -242,10 +242,8 @@
         "Boot auto-launch & off-page restore: SW_SHOWNOACTIVATE; 2 min off-page A8 backoff",
         "Idle floor corroboration: empty or <= 2 px charts require 0x8007139F or >= 3 px visible CPU",
         "Fast recovery & watchdog: 0x8007139F / 10 s; 15 s silence re-enables; gaps mark N2 indeterminate",
-        "Visual fallback: 30 s stale total curve confirms unassisted freeze",
-        "Dual circular ETW: Kernel-Process + Taskmgr Error (128 MB)",
-        "Trigger path recorded: native_fast, visual, or both",
-        "Data layer heartbeat: CurrentUpdateCycle (level 5 name-filtered)",
+        "Visual fallback: 30 s stale total curve; trigger recorded as native_fast, visual or both",
+        "Dual circular ETW: Kernel-Process + Taskmgr Error (128 MB) + CurrentUpdateCycle heartbeat",
         "No debugger or dumps; independent phase ranks and controls"
       ]
     }

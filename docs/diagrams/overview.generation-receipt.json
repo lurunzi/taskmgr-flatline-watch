@@ -12,25 +12,26 @@
   "correction_rounds": 1,
   "corrections": [
     "Boot auto-launch on desktop ready with SW_SHOWNOACTIVATE, 2 min waiting off-page navigation with A8 backoff, 10 min user closure cooldown, and idle floor corroboration with native 0x8007139F or visible CPU (A11).",
-    "2026-11-29: \"Save ETW\" became \"Save ETW + load\"; incident evidence lists load files. visual-check reports viewer/viewport-overflow (scrollHeight 927 > 900) in 3 viewports for both the new and the unchanged HEAD specification, so the overflow predates this change; canonical PNG exports were inspected instead."
+    "2026-11-29: \"Save ETW\" became \"Save ETW + load\"; incident evidence lists load files. visual-check reports viewer/viewport-overflow (scrollHeight 927 > 900) in 3 viewports for both the new and the unchanged HEAD specification, so the overflow predates this change; canonical PNG exports were inspected instead.",
+    "2026-11-29 (2): fixed viewer/viewport-overflow by merging the explanation card from 9 to 7 items (visual fallback + trigger path; dual ETW + heartbeat). visual-check now passes in all viewports for both languages (scrollHeight 900/1000/1080). Canonical PNG exports are unchanged because they do not include the card."
   ],
   "diagrams": [
     {
       "language": "en",
       "specification": {
         "file": "overview.en.workflow.json",
-        "sha256": "cd2c3cbd6a96c23677dc2e856f9d608b496bf830495919e069d897f41121a5c8",
-        "bytes": 5603
+        "sha256": "68b39b5082ac952ba0fe206a1d446016587a4ee2e93affbd50b38c797e5e81aa",
+        "bytes": 5517
       },
       "artifact": {
         "file": "overview.en.html",
-        "sha256": "7f3b24941e2c963bc2f0ae15a267545c8d1b096463cce0f85682f78c5cb91919",
-        "bytes": 717265,
+        "sha256": "cb61ff8f196fb3c68fa4daa69c7adf8ce61ac73bc536b41da6b37f0c6abcfb3f",
+        "bytes": 717149,
         "committed": false
       },
       "validation": {
         "delivery_ok": true,
-        "browser_status": "fail: viewer/viewport-overflow (pre-existing, see corrections)"
+        "browser_status": "pass"
       },
       "browser_viewports": [
         "1440x900",
@@ -62,18 +63,18 @@
       "language": "zh",
       "specification": {
         "file": "overview.zh.workflow.json",
-        "sha256": "d76a17a145ca1fd3cce4f5564a447e7c54dca73a94f60218881b0f8b106000f4",
-        "bytes": 5699
+        "sha256": "4e566e045e386cef844426b8c40f4488c96e40426283304bd1babcb0e1d3e131",
+        "bytes": 5599
       },
       "artifact": {
         "file": "overview.zh.html",
-        "sha256": "c2755c2beae289547d61e9f6cf686ba8c3af60dd6763a2958c71ef845b3ad267",
-        "bytes": 717045,
+        "sha256": "8ae672fa1b6c791f68d68b33481d4a58524c766575c3474d9b1477d899425b29",
+        "bytes": 716915,
         "committed": false
       },
       "validation": {
         "delivery_ok": true,
-        "browser_status": "fail: viewer/viewport-overflow (pre-existing, see corrections)"
+        "browser_status": "pass"
       },
       "browser_viewports": [
         "1440x900",
