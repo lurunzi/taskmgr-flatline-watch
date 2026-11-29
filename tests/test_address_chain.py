@@ -121,6 +121,14 @@ class AddressChainTests(unittest.TestCase):
         for rva,expected in A.SITES.items():
             self.assertEqual(A.pe_bytes(image,rva,len(bytes.fromhex(expected))).hex(),expected,hex(rva))
 
+    def test_every_pinned_build_names_only_verified_sites(self):
+        roles = ('enter','ntqsi','exit','return','convert','copy','move','assign','destroy',
+                 'default','free_buffer','swap','vector','aggregate','conflict')
+        for sha, build in A.BUILDS.items():
+            with self.subTest(sha=sha[:8]):
+                self.assertEqual(sorted(build[r] for r in roles), sorted(build['sites']))
+                self.assertIn(build['stride'], (0x220, 0x240))
+
     def test_installed_dll_matches_a_pinned_build(self):
         image = Q.DLL.read_bytes()
         sha = hashlib.sha256(image).hexdigest()

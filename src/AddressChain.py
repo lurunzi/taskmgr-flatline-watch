@@ -44,6 +44,20 @@ SITES_9549 = {
     0x48921: '33c0', 0x43384: '48895c2408', 0x434D3: '488d4de0',
 }
 
+# OS build 26200.9974 (installed 2026-11-11). Mapped from 9549 by public
+# symbol name (+ the same offset inside each function); every function has
+# the same length and differs only in up to 33 relocated-operand bytes, and
+# all 15 site instructions match. Stride: _Destroy_range<ProcessDataUnit2>
+# still steps 0x240.
+SITES_384EE66E = {
+    0x4E434: '48895c2408', 0x4E4C8: '8bc8', 0x4E601: '4183fe03',
+    0x4E668: '488b4c2440', 0xB450:  '48895c2410',
+    0xA590:  '48895c2418', 0x74A0:  '8b02', 0xABF0:  '48895c2408',
+    0x8130:  '48895c2410', 0xDD30:  'c70105000000',
+    0x1A3FC: '4053', 0x3A950: '4c8b4108',
+    0x49A45: '33c0', 0x44424: '48895c2408', 0x44573: '488d4de0',
+}
+
 BUILDS = {
     '829263f58610a9ff013b41f32ecad6a21e9de1631074039de6c20548d3515dce': {
         'sites': SITES,
@@ -60,7 +74,15 @@ BUILDS = {
         'destroy': 0x8130, 'default': 0xDD30, 'free_buffer': 0x1A3FC,
         'swap': 0x39460, 'vector': 0x48921, 'aggregate': 0x43384, 'conflict': 0x434D3,
         'stride': 0x240,
-    }
+    },
+    '384ee66ec149bee18cbea1a5ee872e30ea3f3642a31a183d6704670a85a994e6': {
+        'sites': SITES_384EE66E,
+        'enter': 0x4E434, 'ntqsi': 0x4E4C8, 'exit': 0x4E601, 'return': 0x4E668,
+        'convert': 0xB450, 'copy': 0xA590, 'move': 0x74A0, 'assign': 0xABF0,
+        'destroy': 0x8130, 'default': 0xDD30, 'free_buffer': 0x1A3FC,
+        'swap': 0x3A950, 'vector': 0x49A45, 'aggregate': 0x44424, 'conflict': 0x44573,
+        'stride': 0x240,
+    },
 }
 
 
