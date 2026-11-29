@@ -19,7 +19,7 @@ import cv2
 from FlatlineDetection import FlatlineDetector
 from NativeCapture import worker, taskmgr_pids
 from OriginCapture import OriginWatch
-from TaskmgrRecovery import restart_taskmgr, restore_cpu_page, save_navigation_failure_window, launch_taskmgr
+from TaskmgrRecovery import restart_taskmgr, restore_cpu_page, save_navigation_failure_window, launch_taskmgr, resolve_navigation_target
 from ProcessTrace import qpc
 from RollingProcessTrace import RollingRecorder, TRACE_BUDGET
 from RealtimeTrace import RealtimeConsumer, re_enable_session_provider
@@ -1395,7 +1395,7 @@ class Monitor:
             evidence['recovery'].update(result,finished=timestamp())
             self.capture_result='recovered' if result['status']=='restarted' else 'recovery_failed'
             if result.get('status') == 'restarted_waiting_for_cpu_page':
-                save_navigation_failure_window(result.get('launch_pid'), folder)
+                save_navigation_failure_window(result.get('navigation_pid') or result.get('launch_pid'), folder)
                 self.blind_after_recovery = True
                 if self.current_blind_interval:
                     self.current_blind_interval['after_recovery'] = True
@@ -1418,7 +1418,8 @@ class Monitor:
 
     def resume_navigation(self, folder, evidence, target_pid=None):
         if target_pid is None and evidence:
-            target_pid = evidence.get('recovery', {}).get('launch_pid') or evidence.get('recovery', {}).get('new_pid')
+            target_pid = (evidence.get('recovery', {}).get('navigation_pid') or
+                          evidence.get('recovery', {}).get('launch_pid') or evidence.get('recovery', {}).get('new_pid'))
         if not target_pid:
             return
         if evidence:
@@ -1483,7 +1484,8 @@ class Monitor:
 
     def arm_blind_navigation(self, folder=None, evidence=None, now=None, target_pid=None):
         if target_pid is None and evidence:
-            target_pid = evidence.get('recovery', {}).get('launch_pid') or evidence.get('recovery', {}).get('new_pid')
+            target_pid = (evidence.get('recovery', {}).get('navigation_pid') or
+                          evidence.get('recovery', {}).get('launch_pid') or evidence.get('recovery', {}).get('new_pid'))
         if not target_pid:
             return
         self.blind_navigation_target = {'folder': folder, 'evidence': evidence, 'target_pid': target_pid}
@@ -1496,6 +1498,11 @@ class Monitor:
         if not self.blind_navigation_target or (self.dump_thread and self.dump_thread.is_alive()):
             return
         target_pid = self.blind_navigation_target['target_pid']
+        if not is_taskmgr_process_alive(target_pid):
+            # The launch PID may have handed its window to another instance.
+            current = resolve_navigation_target(target_pid)
+            if current and is_taskmgr_process_alive(current):
+                self.blind_navigation_target['target_pid'] = target_pid = current
         if not is_taskmgr_process_alive(target_pid):
             self.blind_navigation_target = None
             self.next_navigation_retry_monotonic = None

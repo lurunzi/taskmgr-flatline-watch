@@ -44,13 +44,28 @@ public class WindowFinderUtil {
 
 $clock=[System.Diagnostics.Stopwatch]::StartNew()
 function Step($label) { [Console]::Out.WriteLine(('{0} {1}ms' -f $label,$clock.ElapsedMilliseconds)) }
-$process=Get-Process -Id $TargetPid -ErrorAction SilentlyContinue
-if (-not $process -or $process.ProcessName -ne 'Taskmgr') { throw 'Target is not Task Manager' }
+# Identify the target by process name, retrying briefly, and by window
+# ownership. A Get-Process miss alone once failed every attempt on a PID that
+# did own a TaskManagerWindow; the reason is now printed for diagnosis.
+$process=$null; $lookupError=$null
+for ($i=0; $i -lt 8 -and -not $process; $i++) {
+    try { $process=Get-Process -Id $TargetPid -ErrorAction Stop }
+    catch { $lookupError=$_.Exception.Message; Start-Sleep -Milliseconds 250 }
+}
+$ownedWindow=[IntPtr]::Zero
+try { $ownedWindow=[WindowFinderUtil]::FindTaskmgrWindow($TargetPid) } catch {}
+if ($process -and $process.ProcessName -ne 'Taskmgr') {
+    throw ('Target is not Task Manager (process name {0})' -f $process.ProcessName)
+}
+if (-not $process -and $ownedWindow -eq [IntPtr]::Zero) {
+    throw ('Target is not Task Manager (Get-Process: {0}; no TaskManagerWindow)' -f $lookupError)
+}
+Step ('target name={0} window={1} lookup_error={2}' -f $(if ($process) { $process.ProcessName } else { '-' }),($ownedWindow -ne [IntPtr]::Zero),$lookupError)
 
 # A freshly launched Task Manager may not have published its main window yet.
 $targetHwnd = [IntPtr]::Zero
 while ($clock.ElapsedMilliseconds -lt 10000) {
-    if ($process.MainWindowHandle -and $process.MainWindowHandle -ne [IntPtr]::Zero) {
+    if ($process -and $process.MainWindowHandle -and $process.MainWindowHandle -ne [IntPtr]::Zero) {
         $targetHwnd = $process.MainWindowHandle
         break
     }
@@ -62,7 +77,7 @@ while ($clock.ElapsedMilliseconds -lt 10000) {
         }
     } catch {}
     Start-Sleep -Milliseconds 250
-    $process.Refresh()
+    if ($process) { try { $process.Refresh() } catch { $process=$null } }
 }
 if ($targetHwnd -eq [IntPtr]::Zero) { throw 'Task Manager window is unavailable' }
 try {
