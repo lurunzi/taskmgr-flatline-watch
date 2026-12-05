@@ -132,7 +132,7 @@ Across 10 natural freezes with usable controls, process starts in the 2 s before
 
 ## 8. Escalation
 
-Feedback Hub report [AA13rk15](https://aka.ms/AA13rk15) exists. A corrected update with the live trace, the native signature, the reproduction recipe and the `logman` command is drafted locally and awaits the owner (A6, J12). Raw dumps and traces contain personal data from this PC and are not published.
+Feedback Hub report [AA13rk15](https://aka.ms/AA13rk15) exists. A corrected update with the live trace, the native signature, the reproduction recipe and the `logman` command is drafted locally and awaits the owner (A6, J12). Raw dumps and traces contain personal data from this PC and are not published. Update 5 December 2026: posted by the owner as a comment on the report (short version plus a note that the 11 November 2026 file `384ee66e` still fails goal 1, and the `logman` command).
 
 ## 9. Path to done
 
@@ -291,7 +291,7 @@ flowchart TD
 
 ## 8. 上报
 
-反馈中心报告 [AA13rk15](https://aka.ms/AA13rk15) 已存在。包含现场追踪、原生特征、复现配方和 `logman` 命令的修订更新已在本机起草，等负责人发布（A6、J12）。原始转储和记录含本机个人数据，不公开。
+反馈中心报告 [AA13rk15](https://aka.ms/AA13rk15) 已存在。包含现场追踪、原生特征、复现配方和 `logman` 命令的修订更新已在本机起草，等负责人发布（A6、J12）。原始转储和记录含本机个人数据，不公开。2026-12-05 更新：负责人已在该报告下以评论发布（精简版，加注 2026-11-11 的 `384ee66e` 文件仍未通过目标一，并附 `logman` 命令）。
 
 ## 9. 完成路径
 
