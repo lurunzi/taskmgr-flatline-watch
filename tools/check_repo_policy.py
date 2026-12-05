@@ -35,6 +35,12 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _sha256_lf_normalized(path: Path) -> tuple[int, str]:
+    """Hash text files with CRLF normalized to LF so Windows core.autocrlf worktrees match LF receipts."""
+    data = path.read_bytes().replace(b"\r\n", b"\n")
+    return len(data), hashlib.sha256(data).hexdigest()
+
+
 def check_upstream_attribution(root: Path) -> list[str]:
     errors: list[str] = []
     for rel in UPSTREAM_REQUIRED_FILES:
@@ -51,9 +57,11 @@ def check_upstream_attribution(root: Path) -> list[str]:
     if upstream_readme.is_file():
         actual = _sha256(upstream_readme)
         if actual != UPSTREAM_README_SHA256:
-            errors.append(
-                f"UPSTREAM-README.md was modified (sha256={actual}, expected={UPSTREAM_README_SHA256})"
-            )
+            _, norm_sha = _sha256_lf_normalized(upstream_readme)
+            if norm_sha != UPSTREAM_README_SHA256:
+                errors.append(
+                    f"UPSTREAM-README.md was modified (sha256={actual}, expected={UPSTREAM_README_SHA256})"
+                )
     return errors
 
 
@@ -194,11 +202,16 @@ def check_diagram_receipt_sync(root: Path) -> list[str]:
                 errors.append(f"Missing diagram artifact listed in receipt: {item['file']}")
                 continue
             data = file_path.read_bytes()
+            actual_size = len(data)
             actual_sha = hashlib.sha256(data).hexdigest()
-            if len(data) != item["bytes"] or actual_sha != item["sha256"]:
+            matched = actual_size == item["bytes"] and actual_sha == item["sha256"]
+            if not matched and file_path.suffix.lower() == ".json":
+                norm_size, norm_sha = _sha256_lf_normalized(file_path)
+                matched = norm_size == item["bytes"] and norm_sha == item["sha256"]
+            if not matched:
                 errors.append(
                     f"Diagram artifact out of sync with receipt: {item['file']} "
-                    f"(disk={len(data)}B/{actual_sha[:12]}, receipt={item['bytes']}B/{item['sha256'][:12]}). "
+                    f"(disk={actual_size}B/{actual_sha[:12]}, receipt={item['bytes']}B/{item['sha256'][:12]}). "
                     "Regenerate via generation_commands in overview.generation-receipt.json."
                 )
     return errors

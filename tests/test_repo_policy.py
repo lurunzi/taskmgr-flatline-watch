@@ -78,6 +78,43 @@ class RepoPolicyTests(unittest.TestCase):
             errors = policy.check_diagram_receipt_sync(t)
             self.assertTrue(any("overview.en.workflow.json" in e for e in errors))
 
+    def test_diagram_receipt_tolerates_crlf_checkout_on_json_specs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            d = t / "docs" / "diagrams"
+            d.mkdir(parents=True)
+            lf_en = b'{\n  "lang": "en"\n}\n'
+            lf_zh = b'{\n  "lang": "zh"\n}\n'
+            # Simulate Windows core.autocrlf=true checkout with CRLF on disk
+            (d / "overview.en.workflow.json").write_bytes(lf_en.replace(b"\n", b"\r\n"))
+            (d / "overview.zh.workflow.json").write_bytes(lf_zh.replace(b"\n", b"\r\n"))
+            receipt = {
+                "diagrams": [
+                    {
+                        "language": "en",
+                        "specification": {
+                            "file": "overview.en.workflow.json",
+                            "bytes": len(lf_en),
+                            "sha256": hashlib.sha256(lf_en).hexdigest(),
+                        },
+                        "exports": [],
+                    },
+                    {
+                        "language": "zh",
+                        "specification": {
+                            "file": "overview.zh.workflow.json",
+                            "bytes": len(lf_zh),
+                            "sha256": hashlib.sha256(lf_zh).hexdigest(),
+                        },
+                        "exports": [],
+                    },
+                ]
+            }
+            (d / "overview.generation-receipt.json").write_text(
+                json.dumps(receipt), encoding="utf-8"
+            )
+            self.assertEqual(policy.check_diagram_receipt_sync(t), [])
+
     def test_detects_force_kill_in_stop_script(self):
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
