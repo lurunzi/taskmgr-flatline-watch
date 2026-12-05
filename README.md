@@ -23,6 +23,11 @@ One workstation: Windows 11 Pro 25H2, 32 logical processors. Three DLL versions 
 
 ## The short version: seven steps from churn to a flat line
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/chain.en.dark.png">
+  <img alt="Seven-step chain: thread churn makes the snapshot too small three times; the off-by-one exit publishes the bad buffer; a PID 0 ghost record clashes with the real Idle process; 0x8007139F stops the summary task and the total chart goes flat. Side branch: a third-call success is silently dropped." src="docs/diagrams/chain.en.light.png">
+</picture>
+
 | # | Step | What happens | Evidence |
 |---|---|---|---|
 | 1 | Threads and processes churn | e.g. ~10,000 short-lived threads per second | Reproduced: 9 vs 1 freezes per hour |
@@ -227,6 +232,11 @@ A personal diagnostic extension of [ScreenWatcher](https://github.com/bigzeze/Sc
 单台工作站：Windows 11 Pro 25H2，32 个逻辑处理器。三个 DLL 版本（9278、9549、9974）缺陷相同。实时统计见 `D:\TaskmgrFreezeCaptures\status.json` 与 `n1-summary.json`。
 
 ## 简明版：从线程翻腾到一条直线的七步
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/chain.zh.dark.png">
+  <img alt="七步链：线程翻腾使快照连续三次不够大；出口判断差一，发布坏缓冲区；PID 0 幽灵记录与真正的 Idle 进程冲突；0x8007139F 让汇总任务停止，总图变直线。旁支：第三次成功被静默丢弃。" src="docs/diagrams/chain.zh.light.png">
+</picture>
 
 | # | 环节 | 发生了什么 | 证据强度 |
 |---|---|---|---|

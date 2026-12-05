@@ -1,0 +1,244 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "从线程翻腾到一条直线",
+    "locale": "zh-CN",
+    "output": ".local/diagrams-20261205/chain.zh.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "external": {
+          "label": "Windows"
+        },
+        "security": {
+          "label": "缺陷 / 失败"
+        },
+        "backend": {
+          "label": "任务管理器内部"
+        },
+        "database": {
+          "label": "已有条目"
+        },
+        "frontend": {
+          "label": "你看到的"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "system",
+      "label": "Windows 内核"
+    },
+    {
+      "id": "dll",
+      "label": "快照查询（DLL）"
+    },
+    {
+      "id": "model",
+      "label": "数据模型"
+    },
+    {
+      "id": "screen",
+      "label": "屏幕"
+    },
+    {
+      "id": "side",
+      "label": "静默丢失",
+      "variant": "exception"
+    }
+  ],
+  "phases": [
+    {
+      "id": "trigger",
+      "label": "触发",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "defect",
+      "label": "缺陷",
+      "fromCol": 2,
+      "toCol": 2,
+      "variant": "emphasis"
+    },
+    {
+      "id": "spread",
+      "label": "传播",
+      "fromCol": 3,
+      "toCol": 4
+    },
+    {
+      "id": "symptom",
+      "label": "症状",
+      "fromCol": 5,
+      "toCol": 5,
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "churn",
+    "mismatch",
+    "offbyone",
+    "ghost",
+    "clash",
+    "error",
+    "flat"
+  ],
+  "nodes": [
+    {
+      "id": "churn",
+      "lane": "system",
+      "col": 0,
+      "type": "external",
+      "label": "线程大量增减",
+      "sublabel": "每秒约 1 万线程",
+      "width": 150
+    },
+    {
+      "id": "mismatch",
+      "lane": "system",
+      "col": 1,
+      "type": "external",
+      "label": "快照不够大",
+      "sublabel": "连续 3 次 0xC0000004",
+      "width": 150
+    },
+    {
+      "id": "offbyone",
+      "lane": "dll",
+      "col": 2,
+      "type": "security",
+      "label": "出口判断差一",
+      "sublabel": "3 次失败 → S_OK",
+      "width": 150
+    },
+    {
+      "id": "ghost",
+      "lane": "dll",
+      "col": 3,
+      "type": "backend",
+      "label": "幽灵记录",
+      "sublabel": "PID 0，创建时间 0",
+      "width": 150
+    },
+    {
+      "id": "idle",
+      "lane": "system",
+      "col": 4,
+      "type": "database",
+      "label": "真正的 Idle 进程",
+      "sublabel": "PID 0，真实创建时间",
+      "width": 150
+    },
+    {
+      "id": "clash",
+      "lane": "model",
+      "col": 4,
+      "type": "backend",
+      "label": "身份冲突",
+      "sublabel": "同号不同出生时间",
+      "width": 150
+    },
+    {
+      "id": "error",
+      "lane": "model",
+      "col": 5,
+      "type": "security",
+      "label": "0x8007139F",
+      "sublabel": "汇总任务停在 Error",
+      "width": 150
+    },
+    {
+      "id": "flat",
+      "lane": "screen",
+      "col": 5,
+      "type": "frontend",
+      "label": "总图变直线",
+      "sublabel": "各核小图照常",
+      "width": 150
+    },
+    {
+      "id": "dropped",
+      "lane": "side",
+      "col": 3,
+      "type": "security",
+      "label": "第三次成功被丢弃",
+      "sublabel": "0x8007000E，不冻结",
+      "width": 150
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "churn",
+      "to": "mismatch",
+      "label": "调用间快照变大",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "mismatch",
+      "to": "offbyone",
+      "label": "attempt = 4",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "offbyone",
+      "to": "ghost",
+      "label": "发布坏缓冲区",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e4",
+      "from": "ghost",
+      "to": "clash",
+      "label": "11 次中 7 次",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5",
+      "from": "idle",
+      "to": "clash",
+      "label": "已存在",
+      "variant": "dashed"
+    },
+    {
+      "id": "e6",
+      "from": "clash",
+      "to": "error",
+      "label": "聚合失败",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e7",
+      "from": "error",
+      "to": "flat",
+      "label": "重画最后一个值",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e8",
+      "from": "offbyone",
+      "to": "dropped",
+      "label": "attempt = 3",
+      "variant": "dashed",
+      "role": "branch"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "证据强度",
+      "items": [
+        "差一：直接执行微软机器码证实（9278、9549、9974）",
+        "0x8007139F：166 次判定冻结全部带有",
+        "翻腾：每小时 9 次 vs 1 次；提高概率，非必要条件",
+        "幽灵 → 冲突：调试器下现场追踪到一次（A7）",
+        "恢复：重启任务管理器即可，不动 Windows"
+      ]
+    }
+  ]
+}

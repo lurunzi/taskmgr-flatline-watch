@@ -1,0 +1,94 @@
+{
+  "date": "2026-12-05",
+  "purpose": "README explainer: the seven-step chain from thread churn to a flat total CPU chart, with the defect-2 branch.",
+  "generator": {
+    "name": "Archify",
+    "version": "3.3.1",
+    "source": "https://github.com/tt-a1i/archify",
+    "license": "MIT"
+  },
+  "diagram_type": "workflow",
+  "quality_profile": "showcase",
+  "correction_rounds": 1,
+  "corrections": [
+    "EN canvas exceeded 1240 px (sublabel-readability): node width 160 -> 150 and shorter EN edge labels; ZH passed first time and was rerun with the same width."
+  ],
+  "generation_commands": [
+    "node <archify>/bin/archify.mjs finalize workflow docs/diagrams/chain.<lang>.workflow.json <out>/chain.<lang>.html --quality showcase --json",
+    "node tools/archify-export-png.mjs <out>/chain.<lang>.html light|dark docs/diagrams/chain.<lang>.<theme>.png"
+  ],
+  "local_artifacts": ".local/diagrams-20261205/chain.<lang>.html and finalize/browser-check receipts",
+  "visual_review": "2026-12-05: EN light and ZH dark PNG inspected by Claude Code; labels readable, no clipping or overlapping routes.",
+  "diagrams": [
+    {
+      "language": "en",
+      "specification": {
+        "file": "chain.en.workflow.json",
+        "sha256": "487ad7c7d2ec164e753d06d2fde18397a36073622058ae1808310098e3550939",
+        "bytes": 4914
+      },
+      "validation": {
+        "finalize": "pass",
+        "gates": [
+          "validate",
+          "deliver",
+          "check",
+          "browser-check"
+        ]
+      },
+      "exports": [
+        {
+          "file": "chain.en.light.png",
+          "sha256": "4c498dc1bc8136c47f39655ec72a4c3b33403ec1b4a2cf5d94c37fd041e5cf07",
+          "bytes": 697544,
+          "theme": "light",
+          "pixels": "3801x2790",
+          "canonical": true
+        },
+        {
+          "file": "chain.en.dark.png",
+          "sha256": "fef4181fabd236965b6b0deb78228f9f34576b3d6bb3a4c00be013772c225eef",
+          "bytes": 685886,
+          "theme": "dark",
+          "pixels": "3801x2790",
+          "canonical": true
+        }
+      ]
+    },
+    {
+      "language": "zh",
+      "specification": {
+        "file": "chain.zh.workflow.json",
+        "sha256": "3585e9f1681f1fd4de9d7537fdaaa1f912b9ff8b1153c20b5b7a6b42023e5cc4",
+        "bytes": 4973
+      },
+      "validation": {
+        "finalize": "pass",
+        "gates": [
+          "validate",
+          "deliver",
+          "check",
+          "browser-check"
+        ]
+      },
+      "exports": [
+        {
+          "file": "chain.zh.light.png",
+          "sha256": "fc9d314c56bf52a3c972eecd8b847d82e4f86193e264f0f2d3329ee1a23bcf58",
+          "bytes": 731423,
+          "theme": "light",
+          "pixels": "3702x2790",
+          "canonical": true
+        },
+        {
+          "file": "chain.zh.dark.png",
+          "sha256": "61550a8034bfe06051434f72e3555db7503742fe2003706b6c30bff82a8b1298",
+          "bytes": 716246,
+          "theme": "dark",
+          "pixels": "3702x2790",
+          "canonical": true
+        }
+      ]
+    }
+  ]
+}

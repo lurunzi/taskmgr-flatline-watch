@@ -1,0 +1,244 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "From thread churn to a flat line",
+    "locale": "en",
+    "output": ".local/diagrams-20261205/chain.en.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "external": {
+          "label": "Windows"
+        },
+        "security": {
+          "label": "Defect / failure"
+        },
+        "backend": {
+          "label": "Task Manager internals"
+        },
+        "database": {
+          "label": "Existing entry"
+        },
+        "frontend": {
+          "label": "What you see"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "system",
+      "label": "Windows kernel"
+    },
+    {
+      "id": "dll",
+      "label": "Snapshot query (DLL)"
+    },
+    {
+      "id": "model",
+      "label": "Data model"
+    },
+    {
+      "id": "screen",
+      "label": "Screen"
+    },
+    {
+      "id": "side",
+      "label": "Silent loss",
+      "variant": "exception"
+    }
+  ],
+  "phases": [
+    {
+      "id": "trigger",
+      "label": "Trigger",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "defect",
+      "label": "Defect",
+      "fromCol": 2,
+      "toCol": 2,
+      "variant": "emphasis"
+    },
+    {
+      "id": "spread",
+      "label": "Propagation",
+      "fromCol": 3,
+      "toCol": 4
+    },
+    {
+      "id": "symptom",
+      "label": "Symptom",
+      "fromCol": 5,
+      "toCol": 5,
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "churn",
+    "mismatch",
+    "offbyone",
+    "ghost",
+    "clash",
+    "error",
+    "flat"
+  ],
+  "nodes": [
+    {
+      "id": "churn",
+      "lane": "system",
+      "col": 0,
+      "type": "external",
+      "label": "Thread churn",
+      "sublabel": "~10,000 threads/s",
+      "width": 150
+    },
+    {
+      "id": "mismatch",
+      "lane": "system",
+      "col": 1,
+      "type": "external",
+      "label": "Snapshot too small",
+      "sublabel": "0xC0000004 ×3",
+      "width": 150
+    },
+    {
+      "id": "offbyone",
+      "lane": "dll",
+      "col": 2,
+      "type": "security",
+      "label": "Off-by-one exit",
+      "sublabel": "3 fails → S_OK",
+      "width": 150
+    },
+    {
+      "id": "ghost",
+      "lane": "dll",
+      "col": 3,
+      "type": "backend",
+      "label": "Ghost record",
+      "sublabel": "PID 0, CreateTime 0",
+      "width": 150
+    },
+    {
+      "id": "idle",
+      "lane": "system",
+      "col": 4,
+      "type": "database",
+      "label": "Real Idle process",
+      "sublabel": "PID 0, real CreateTime",
+      "width": 150
+    },
+    {
+      "id": "clash",
+      "lane": "model",
+      "col": 4,
+      "type": "backend",
+      "label": "Identity clash",
+      "sublabel": "same PID, other birth",
+      "width": 150
+    },
+    {
+      "id": "error",
+      "lane": "model",
+      "col": 5,
+      "type": "security",
+      "label": "0x8007139F",
+      "sublabel": "summary task in Error",
+      "width": 150
+    },
+    {
+      "id": "flat",
+      "lane": "screen",
+      "col": 5,
+      "type": "frontend",
+      "label": "Total chart flat",
+      "sublabel": "per-core charts move",
+      "width": 150
+    },
+    {
+      "id": "dropped",
+      "lane": "side",
+      "col": 3,
+      "type": "security",
+      "label": "3rd success lost",
+      "sublabel": "0x8007000E, no freeze",
+      "width": 150
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "churn",
+      "to": "mismatch",
+      "label": "size grows",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "mismatch",
+      "to": "offbyone",
+      "label": "attempt = 4",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "offbyone",
+      "to": "ghost",
+      "label": "bad buffer out",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e4",
+      "from": "ghost",
+      "to": "clash",
+      "label": "7 of 11",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5",
+      "from": "idle",
+      "to": "clash",
+      "label": "already present",
+      "variant": "dashed"
+    },
+    {
+      "id": "e6",
+      "from": "clash",
+      "to": "error",
+      "label": "aggregation fails",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e7",
+      "from": "error",
+      "to": "flat",
+      "label": "old value redrawn",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e8",
+      "from": "offbyone",
+      "to": "dropped",
+      "label": "attempt = 3",
+      "variant": "dashed",
+      "role": "branch"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Strength of evidence",
+      "items": [
+        "Off-by-one: confirmed by running Microsoft's machine code (9278, 9549, 9974)",
+        "0x8007139F: in 166 of 166 judged freezes",
+        "Churn: 9 vs 1 freezes per hour; raises odds, not required",
+        "Ghost → clash: traced live once under a debugger (A7)",
+        "Recovery: restart Task Manager; Windows untouched"
+      ]
+    }
+  ]
+}
