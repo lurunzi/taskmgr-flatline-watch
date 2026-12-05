@@ -122,7 +122,12 @@ Usage:
 
 # Optional live kernel execution under process churn (5 seconds)
 .\.venv\Scripts\python.exe tools\verify-query-fix.py --real-kernel --churn-seconds 5
+
+# Check the experimental one-byte exit-check fix in the isolated child (J22)
+.\.venv\Scripts\python.exe tools\verify-query-fix.py --apply-exit-patch --dll <path-to-dll> --output <output-dir>
 ```
+
+`tools/patch-query-memory.py` (elevated) applies the same byte to a running Task Manager's memory only, with `status`, `apply`, `revert` and `follow`. See the [J22 experiment plan](docs/memory-patch-experiment-20261205.md).
 
 ## Test isolation, monotonic heartbeat tracking, and daily wall-clock accounting (31 October 2026)
 
@@ -490,7 +495,12 @@ Sources: [Microsoft ProcDump documentation](https://learn.microsoft.com/en-us/sy
 
 # 可选：在真实进程增减负载下运行 5 秒实时内核观测
 .\.venv\Scripts\python.exe tools\verify-query-fix.py --real-kernel --churn-seconds 5
+
+# 在隔离子进程中检验一字节出口判断实验补丁（J22）
+.\.venv\Scripts\python.exe tools\verify-query-fix.py --apply-exit-patch --dll <path-to-dll> --output <output-dir>
 ```
+
+`tools/patch-query-memory.py`（需管理员权限）只改运行中任务管理器内存里的同一个字节，支持 `status`、`apply`、`revert`、`follow` 四个命令。详见 [J22 实验方案](docs/memory-patch-experiment-20261205.md#zh)。
 
 ## 测试环境隔离、单调心跳计数与每日全时长统计（2026 年 10 月 31 日）
 

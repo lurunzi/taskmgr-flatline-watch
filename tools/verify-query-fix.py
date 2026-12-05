@@ -10,6 +10,7 @@ Task Manager instances.
 Usage:
     python tools/verify-query-fix.py [--dll <path>] [--output <dir>] [--symbols <sympath>] [--cdb <cdb_path>]
     python tools/verify-query-fix.py --real-kernel [--churn-seconds 5]
+    python tools/verify-query-fix.py --apply-exit-patch   # test the one-byte experimental fix
 """
 import argparse
 import ctypes as C
@@ -259,10 +260,36 @@ def walk_records(data: bytes) -> tuple[list[dict], str]:
 # Child Process Execution Worker (Controlled Mode)
 # -----------------------------------------------------------------------------
 
-def run_controlled_worker(dll_path: Path, query_rva: int, tidy_rva: int, slot_rva: int) -> dict:
+def apply_exit_patch_in_process(base: int, query_rva: int) -> dict:
+    """Applies the experimental one-byte exit-check fix to this process's own copy of the DLL."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import query_exit_patch as qp
+
+    code = C.string_at(base + query_rva, qp.SCAN_LIMIT)
+    offset = qp.patch_offset(code)
+    address = base + query_rva + offset
+    before = C.c_ubyte.from_address(address).value
+    if before != qp.ORIGINAL_BYTE:
+        raise RuntimeError(f"unexpected byte 0x{before:02x} at exit check")
+    k = C.WinDLL("kernel32", use_last_error=True)
+    k.VirtualProtect.argtypes = [C.c_void_p, C.c_size_t, C.c_ulong, C.POINTER(C.c_ulong)]
+    k.VirtualProtect.restype = C.c_int
+    old = C.c_ulong()
+    assert k.VirtualProtect(address, 1, 0x40, C.byref(old)), C.get_last_error()
+    C.c_ubyte.from_address(address).value = qp.PATCHED_BYTE
+    discarded = C.c_ulong()
+    assert k.VirtualProtect(address, 1, old.value, C.byref(discarded)), C.get_last_error()
+    k.FlushInstructionCache(C.c_void_p(k.GetCurrentProcess()), C.c_void_p(address), C.c_size_t(1))
+    return {"applied": True, "query_offset": hex(offset), "rva": hex(query_rva + offset),
+            "before": f"0x{before:02x}", "after": f"0x{C.c_ubyte.from_address(address).value:02x}"}
+
+
+def run_controlled_worker(dll_path: Path, query_rva: int, tidy_rva: int, slot_rva: int,
+                          apply_exit_patch: bool = False) -> dict:
     """Executes the 4 controlled test cases inside the current process."""
     module = C.WinDLL(str(dll_path))
     base = module._handle
+    exit_patch = apply_exit_patch_in_process(base, query_rva) if apply_exit_patch else {"applied": False}
 
     class Vector(C.Structure):
         _fields_ = [("begin", C.c_void_p), ("end", C.c_void_p), ("capacity", C.c_void_p)]
@@ -344,6 +371,7 @@ def run_controlled_worker(dll_path: Path, query_rva: int, tidy_rva: int, slot_rv
 
     return {
         "mode": "native_function_with_synthetic_NtQSI",
+        "exit_patch": exit_patch,
         "child_pid": os.getpid(),
         "import_restored": slot.value == original,
         "page_protection_restorations": protections,
@@ -596,6 +624,8 @@ def main():
     parser.add_argument("--reference", type=Path, default=REFERENCE_JSON, help="Path to 10-21 reference JSON")
     parser.add_argument("--real-kernel", action="store_true", help="Also run real-kernel query test under process churn")
     parser.add_argument("--churn-seconds", type=int, default=5, help="Duration for real-kernel test in seconds")
+    parser.add_argument("--apply-exit-patch", action="store_true",
+                        help="Apply the experimental one-byte exit-check fix in the child before the controlled cases")
     # Internal worker flags
     parser.add_argument("--worker-controlled", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker-real-kernel", action="store_true", help=argparse.SUPPRESS)
@@ -608,7 +638,8 @@ def main():
     # Worker dispatch
     if args.worker_controlled:
         res = run_controlled_worker(
-            args.dll, int(args.query_rva, 16), int(args.tidy_rva, 16), int(args.slot_rva, 16)
+            args.dll, int(args.query_rva, 16), int(args.tidy_rva, 16), int(args.slot_rva, 16),
+            apply_exit_patch=args.apply_exit_patch,
         )
         print(json.dumps(res))
         sys.exit(0)
@@ -653,7 +684,7 @@ def main():
         "--query-rva", sym_info['query_rva'],
         "--tidy-rva", sym_info['tidy_rva'],
         "--slot-rva", slot_rva_hex,
-    ]
+    ] + (["--apply-exit-patch"] if args.apply_exit_patch else [])
     proc = subprocess.run(child_cmd, capture_output=True, text=True, timeout=30)
     if proc.returncode != 0:
         sys.exit(f"Controlled child worker failed ({proc.returncode}):\n{proc.stderr}")
