@@ -12,6 +12,7 @@
 
 - 认领：在本机未入库的 `.local/work-inbox/` 建任务目录，写明人类负责人、AI 会话、认领路径与状态；完成后释放。
 - 文档：`README.md` 英文整块在前、中文整块在后，以英文为准；改动时两半同步，不删已有内容。
+- `README.md` 是面向读者的科普讲解（现象 → 原因 → 证明 → 监测程序 → 用法 → 现状）；逐次变更与详细运行说明追加到 `docs/changelog.md`，不再往 README 里堆更新段落。README 里的数字注明截至日期。
 - README 两个语言半区各嵌一张 Archify 流程图；图源、导出与生成回执在 `docs/diagrams/`。改动检测/取证/恢复流程时同步改两份图源，按回执里的命令重新生成并更新回执。
 - 检查：`tools\ci-local.ps1`（单元测试 + `compileall`）。没有 GitHub Actions。
 - 本机安装：首次 `Setup.cmd`，再 `Install.cmd` 注册登录自启任务；`Autostart.cmd on|off|status` 切换自启动，`Start.cmd` 手动启动。
