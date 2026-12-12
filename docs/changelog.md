@@ -32,7 +32,7 @@ The [roadmap](roadmap.md) defines when the flatline problem counts as resolved, 
 ## Address-chain table pins the December 2026 DLL (12 December 2026)
 
 - **New build pinned**: `TaskManagerDataLayer.dll` `df207283…7170` (OS build 26300.10248, copy in `D:\TaskmgrFreezeCaptures\fix-verification\dll-df207283`) is now in `AddressChain.BUILDS`. Each of the 15 sites was mapped from `384ee66e` by its public-symbol function (overloads told apart by full signature) plus the same offset inside that function. Every mapped function has the same length in both files and differs only in 0–45 relocated-operand bytes, and every site instruction matches. `_Destroy_range<ProcessDataUnit2>` still steps `0x240`.
-- **The off-by-one is still in this build (static evidence only)**: `QueryProcessInformation` (`0x4F280`, 600 bytes) disassembles instruction-for-instruction the same as in `384ee66e` once addresses are removed, including the exit check `cmp r14d,3`. Goal 1 has not been rerun on this build, so this is not yet an executed confirmation.
+- **The off-by-one is still in this build**: the Goal 1 run on 9 December 2026 (`fix-verification\goal1-20261209-140149`, verdict FAIL) already executed both query defects on this file. The disassembly agrees: `QueryProcessInformation` (`0x4F280`, 600 bytes) is instruction-for-instruction the same as in `384ee66e` once addresses are removed, including the exit check `cmp r14d,3`.
 - **Validation**: `tools\ci-local.ps1` runs 319 tests and all pass (10 skipped, as before).
 
 ## Full-load ceiling no longer triggers a restart on its own (12 December 2026)
@@ -421,7 +421,7 @@ Sources: [Microsoft ProcDump documentation](https://learn.microsoft.com/en-us/sy
 ## 地址链表固定 2026 年 12 月的 DLL（2026 年 12 月 12 日）
 
 - **固定新版本**：`TaskManagerDataLayer.dll` `df207283…7170`（OS 版本 26300.10248，副本在 `D:\TaskmgrFreezeCaptures\fix-verification\dll-df207283`）已加入 `AddressChain.BUILDS`。15 个位点按公开符号所在函数（重载按完整签名区分）加函数内相同偏移，从 `384ee66e` 映射而来。每个对应函数在两个文件中长度相同，只有 0–45 个重定位操作数字节不同，所有位点指令一致。`_Destroy_range<ProcessDataUnit2>` 步长仍是 `0x240`。
-- **差一错误在这个版本里仍在（仅静态证据）**：去掉地址后，`QueryProcessInformation`（`0x4F280`，600 字节）的反汇编与 `384ee66e` 逐条指令相同，包括出口判断 `cmp r14d,3`。尚未在这个版本上重跑目标一，所以还不算执行验证。
+- **差一错误在这个版本里仍在**：2026 年 12 月 9 日的目标一运行（`fix-verification\goal1-20261209-140149`，结论 FAIL）已在这个文件上执行复现了两个查询缺陷。反汇编结果一致：去掉地址后，`QueryProcessInformation`（`0x4F280`，600 字节）与 `384ee66e` 逐条指令相同，包括出口判断 `cmp r14d,3`。
 - **验证**：`tools\ci-local.ps1` 共 319 项，全部通过（与之前一样跳过 10 项）。
 
 ## 满载贴顶不再单独触发重启（2026 年 12 月 12 日）
