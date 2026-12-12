@@ -29,6 +29,12 @@ The [summary report](summary-20261101.md) gives the whole investigation on one p
 
 The [roadmap](roadmap.md) defines when the flatline problem counts as resolved, gives the status of each workstream, records a critical review of the work so far and lists the next actions in order. Its main finding: the detector flags a candidate only after the total line has been flat for 11–14 seconds, so the "before-first" analysis window lies inside the freeze rather than before it. Task Manager's own ETW provider `Microsoft.Windows.Taskmgr` reports failures with their HRESULT without a debugger; a probe now checks whether `0x8007139F` marks each freeze, before any pixel-based reanalysis.
 
+## Address-chain table pins the December 2026 DLL (12 December 2026)
+
+- **New build pinned**: `TaskManagerDataLayer.dll` `df207283…7170` (OS build 26300.10248, copy in `D:\TaskmgrFreezeCaptures\fix-verification\dll-df207283`) is now in `AddressChain.BUILDS`. Each of the 15 sites was mapped from `384ee66e` by its public-symbol function (overloads told apart by full signature) plus the same offset inside that function. Every mapped function has the same length in both files and differs only in 0–45 relocated-operand bytes, and every site instruction matches. `_Destroy_range<ProcessDataUnit2>` still steps `0x240`.
+- **The off-by-one is still in this build (static evidence only)**: `QueryProcessInformation` (`0x4F280`, 600 bytes) disassembles instruction-for-instruction the same as in `384ee66e` once addresses are removed, including the exit check `cmp r14d,3`. Goal 1 has not been rerun on this build, so this is not yet an executed confirmation.
+- **Validation**: `tools\ci-local.ps1` runs 319 tests and all pass (10 skipped, as before).
+
 ## Full-load ceiling no longer triggers a restart on its own (12 December 2026)
 
 - **Problem**: under sustained full load (total CPU at about 98–100%), the total chart sits in its top 2 pixels and looks flat while a few per-core charts still move. In a simulation the detector judged that a freeze after 30 seconds and would have restarted Task Manager. No real restart in `D:\TaskmgrFreezeCaptures` had happened at the ceiling (0 of 106 suspect records).
@@ -411,6 +417,12 @@ Sources: [Microsoft ProcDump documentation](https://learn.microsoft.com/en-us/sy
 ## 路线图（2026-10-25）
 
 [路线图](roadmap.md#zh)规定平线问题怎样算解决，列出各工作线现状、对已有工作的批判性审查和按顺序的下一步行动。主要发现：检测器在总图已平 11–14 秒后才判为候选，因此"平线前"分析窗口落在冻结期内，而不是冻结之前。任务管理器自带的 ETW 提供程序 `Microsoft.Windows.Taskmgr` 无需调试器即可报告带 HRESULT 的故障；现在先用探测会话检验每次冻结是否都伴随 `0x8007139F`，再决定是否做基于像素的重新分析。
+
+## 地址链表固定 2026 年 12 月的 DLL（2026 年 12 月 12 日）
+
+- **固定新版本**：`TaskManagerDataLayer.dll` `df207283…7170`（OS 版本 26300.10248，副本在 `D:\TaskmgrFreezeCaptures\fix-verification\dll-df207283`）已加入 `AddressChain.BUILDS`。15 个位点按公开符号所在函数（重载按完整签名区分）加函数内相同偏移，从 `384ee66e` 映射而来。每个对应函数在两个文件中长度相同，只有 0–45 个重定位操作数字节不同，所有位点指令一致。`_Destroy_range<ProcessDataUnit2>` 步长仍是 `0x240`。
+- **差一错误在这个版本里仍在（仅静态证据）**：去掉地址后，`QueryProcessInformation`（`0x4F280`，600 字节）的反汇编与 `384ee66e` 逐条指令相同，包括出口判断 `cmp r14d,3`。尚未在这个版本上重跑目标一，所以还不算执行验证。
+- **验证**：`tools\ci-local.ps1` 共 319 项，全部通过（与之前一样跳过 10 项）。
 
 ## 满载贴顶不再单独触发重启（2026 年 12 月 12 日）
 

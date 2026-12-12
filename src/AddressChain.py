@@ -58,6 +58,20 @@ SITES_384EE66E = {
     0x49A45: '33c0', 0x44424: '48895c2408', 0x44573: '488d4de0',
 }
 
+# OS build 26300.10248 (copied 2026-12-09). Mapped from 384ee66e the same way:
+# public-symbol function (overloads by full signature) + the same offset. Each
+# function has the same length; the query function disassembles identically
+# apart from addresses (34 relocated-operand bytes), and all 15 site
+# instructions match. Stride: _Destroy_range<ProcessDataUnit2> still steps 0x240.
+SITES_DF207283 = {
+    0x4F280: '48895c2408', 0x4F314: '8bc8', 0x4F44D: '4183fe03',
+    0x4F4B4: '488b4c2440', 0xB660:  '48895c2410',
+    0xA670:  '48895c2418', 0x7570:  '8b02', 0xACD0:  '48895c2408',
+    0x8200:  '48895c2410', 0xE0A0:  'c70105000000',
+    0x1A76C: '4053', 0x3B5F0: '4c8b4108',
+    0x4A6D5: '33c0', 0x450C4: '48895c2408', 0x45213: '488d4de0',
+}
+
 BUILDS = {
     '829263f58610a9ff013b41f32ecad6a21e9de1631074039de6c20548d3515dce': {
         'sites': SITES,
@@ -81,6 +95,14 @@ BUILDS = {
         'convert': 0xB450, 'copy': 0xA590, 'move': 0x74A0, 'assign': 0xABF0,
         'destroy': 0x8130, 'default': 0xDD30, 'free_buffer': 0x1A3FC,
         'swap': 0x3A950, 'vector': 0x49A45, 'aggregate': 0x44424, 'conflict': 0x44573,
+        'stride': 0x240,
+    },
+    'df207283f42f4727439d75a3f97ed2d4f59b771333317dbb4935a8bd665d7170': {
+        'sites': SITES_DF207283,
+        'enter': 0x4F280, 'ntqsi': 0x4F314, 'exit': 0x4F44D, 'return': 0x4F4B4,
+        'convert': 0xB660, 'copy': 0xA670, 'move': 0x7570, 'assign': 0xACD0,
+        'destroy': 0x8200, 'default': 0xE0A0, 'free_buffer': 0x1A76C,
+        'swap': 0x3B5F0, 'vector': 0x4A6D5, 'aggregate': 0x450C4, 'conflict': 0x45213,
         'stride': 0x240,
     },
 }
