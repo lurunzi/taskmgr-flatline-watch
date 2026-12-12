@@ -4,6 +4,10 @@ from collections import deque
 import cv2
 import numpy as np
 
+# Highest processor time (GetSystemTimes) at which a line pinned to the top of
+# the chart can still count as frozen without native corroboration.
+CEILING_MAX_SYSTEM_CPU = 30.0
+
 
 def blue_mask(image):
     hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
@@ -132,6 +136,32 @@ class FlatlineDetector:
                     'seconds': 0,
                     'alert': False,
                     'reason': 'idle_floor_uncorroborated',
+                    'detector_kind': kind,
+                    'system_cpu_percent': system_cpu_percent,
+                    'core_change': change,
+                    'tail_spread': spread,
+                    'tail_height': height,
+                }
+
+        # Ceiling-level flatlines (top 2 pixels) are what genuine sustained full load
+        # looks like when a few cores still wiggle. GetSystemTimes reports processor
+        # time, while Task Manager plots processor utility, which turbo can push to
+        # 100% at well under 100% time. So a pinned-top line counts only with native
+        # 0x8007139F, or when processor time is low enough that the chart cannot be
+        # showing real load.
+        if not is_floor and height <= 2.0 and not native_corroborated:
+            low_cpu = (system_cpu_percent is not None and np.isfinite(system_cpu_percent) and
+                       0.0 <= system_cpu_percent <= CEILING_MAX_SYSTEM_CPU)
+            if not low_cpu:
+                self.since = None
+                self.anchor = None
+                self.recovery_since = None
+                self.kind = kind
+                return {
+                    'state': 'ceiling_uncorroborated',
+                    'seconds': 0,
+                    'alert': False,
+                    'reason': 'ceiling_uncorroborated',
                     'detector_kind': kind,
                     'system_cpu_percent': system_cpu_percent,
                     'core_change': change,

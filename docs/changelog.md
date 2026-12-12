@@ -29,6 +29,12 @@ The [summary report](summary-20261101.md) gives the whole investigation on one p
 
 The [roadmap](roadmap.md) defines when the flatline problem counts as resolved, gives the status of each workstream, records a critical review of the work so far and lists the next actions in order. Its main finding: the detector flags a candidate only after the total line has been flat for 11–14 seconds, so the "before-first" analysis window lies inside the freeze rather than before it. Task Manager's own ETW provider `Microsoft.Windows.Taskmgr` reports failures with their HRESULT without a debugger; a probe now checks whether `0x8007139F` marks each freeze, before any pixel-based reanalysis.
 
+## Full-load ceiling no longer triggers a restart on its own (12 December 2026)
+
+- **Problem**: under sustained full load (total CPU at about 98–100%), the total chart sits in its top 2 pixels and looks flat while a few per-core charts still move. In a simulation the detector judged that a freeze after 30 seconds and would have restarted Task Manager. No real restart in `D:\TaskmgrFreezeCaptures` had happened at the ceiling (0 of 106 suspect records).
+- **Fix**: a flat line in the top 2 pixels now counts only with native `0x8007139F` for the same Task Manager, or when processor time from `GetSystemTimes` is at most 30%. The 30% margin exists because Task Manager plots processor utility, which turbo can push to 100% at well under 100% processor time. Without either, the sample is `ceiling_uncorroborated`: no candidate time, no alert. A line just below the ceiling band still triggers visually as before.
+- **Validation**: `tools\ci-local.ps1` runs 319 tests; 318 pass. The one failure is `test_installed_dll_matches_a_pinned_build`: Windows Update installed a new `TaskManagerDataLayer.dll` (SHA-256 `df207283…7170`) that is not yet pinned. This change does not cause it.
+
 ## Load probe at freeze time and light ETW revival (29 November 2026)
 
 - **Who loads the machine around a freeze**: `src/LoadProbe.py` takes one `NtQuerySystemInformation(SystemProcessInformation)` snapshot per second (no PowerShell, WMI, debugger or extra ETW session; about 25–30 ms per sample on this machine with ~830 processes and ~21,000 threads) and keeps the last two minutes in memory. On each confirmed freeze, in restart-only and capture mode alike, it writes `load-before.json` to the incident folder before recovery, keeps sampling for 60 s through the restart, then writes `load-after.json` and `load-summary.json`. The summary ranks processes by CPU core-seconds, new threads, process starts (also by parent), hard faults and I/O for the last 30 s before the trigger and for the 60 s after it, with system CPU, DPC, interrupt, commit charge and `tick_lag_ms`. `tick_lag_ms` is how late the normal-priority sampler woke: a proxy for starved ordinary threads, not a mouse or keyboard latency measurement. Rankings are temporal association, not proof of cause. `status.json` shows the latest headline under `load_probe`.
@@ -405,6 +411,12 @@ Sources: [Microsoft ProcDump documentation](https://learn.microsoft.com/en-us/sy
 ## 路线图（2026-10-25）
 
 [路线图](roadmap.md#zh)规定平线问题怎样算解决，列出各工作线现状、对已有工作的批判性审查和按顺序的下一步行动。主要发现：检测器在总图已平 11–14 秒后才判为候选，因此"平线前"分析窗口落在冻结期内，而不是冻结之前。任务管理器自带的 ETW 提供程序 `Microsoft.Windows.Taskmgr` 无需调试器即可报告带 HRESULT 的故障；现在先用探测会话检验每次冻结是否都伴随 `0x8007139F`，再决定是否做基于像素的重新分析。
+
+## 满载贴顶不再单独触发重启（2026 年 12 月 12 日）
+
+- **问题**：持续满载（总 CPU 约 98–100%）时，总图停在顶部 2 像素内看似平线，而部分单核图仍在动。模拟中检测器 30 秒后判为冻结，会重启任务管理器。`D:\TaskmgrFreezeCaptures` 中真实重启没有发生在顶部的（106 条 suspect 记录中 0 条）。
+- **修复**：顶部 2 像素内的平线，只有同一任务管理器有原生 `0x8007139F`，或 `GetSystemTimes` 处理器时间不超过 30% 时才计入。留 30% 余量是因为任务管理器画的是处理器效用，睿频下处理器时间远低于 100% 时效用也能到 100%。两者都没有时样本记为 `ceiling_uncorroborated`：不累计候选时间、不报警。紧贴顶带下方的平线仍按原逻辑视觉触发。
+- **验证**：`tools\ci-local.ps1` 共 319 项，318 项通过。唯一失败为 `test_installed_dll_matches_a_pinned_build`：Windows 更新装了新的 `TaskManagerDataLayer.dll`（SHA-256 `df207283…7170`），尚未固定，与本次改动无关。
 
 ## 冻结时负载探针与轻量 ETW 恢复（2026 年 11 月 29 日）
 

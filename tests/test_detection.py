@@ -107,6 +107,27 @@ class DetectionTests(unittest.TestCase):
         results = [detector.observe(t, graph(46), graph(15+t%8, wave=True), 2.5) for t in range(0, 42, 2)]
         self.assertTrue(all(r['state'] == 'idle_floor_uncorroborated' and not r['alert'] for r in results))
 
+    def test_full_load_pinned_at_top_does_not_alert(self):
+        # Sustained near-100% load: the total line sits in the top 2 pixels while
+        # per-core charts still wiggle. Without native 0x8007139F this is real load.
+        for level in (0, 2, 4):
+            for cpu in (None, float('nan'), 31.0, 70.0, 99.0):
+                detector = FlatlineDetector()
+                results = [detector.observe(t, graph(level), graph(2+t%4, wave=True), cpu) for t in range(0, 90, 2)]
+                self.assertTrue(all(r['state'] == 'ceiling_uncorroborated' and not r['alert'] for r in results),
+                                (level, cpu))
+
+    def test_top_flat_curve_alerts_with_native_signal_or_low_cpu(self):
+        for kwargs, cpu in (({'native_corroborated': True}, 99.0), ({}, 12.0)):
+            detector = FlatlineDetector()
+            results = [detector.observe(t, graph(0), graph(15+t%8, wave=True), cpu, **kwargs) for t in range(0, 42, 2)]
+            self.assertEqual([i*2 for i,r in enumerate(results) if r['alert']], [30])
+
+    def test_just_below_ceiling_band_keeps_visual_trigger(self):
+        detector = FlatlineDetector()
+        results = [detector.observe(t, graph(5), graph(15+t%8, wave=True), 95.0) for t in range(0, 42, 2)]
+        self.assertEqual([i*2 for i,r in enumerate(results) if r['alert']], [30])
+
     def test_floor_flat_curve_with_native_signal_alerts(self):
         detector = FlatlineDetector()
         results = [detector.observe(t, graph(46), graph(15+t%8, wave=True), 2.5, native_corroborated=True) for t in range(0, 42, 2)]
