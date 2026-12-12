@@ -6,7 +6,7 @@
 
 On Windows 11, Task Manager's big **total CPU** chart sometimes stops dead and draws a perfectly horizontal line, while the small per-core charts keep moving. It stays that way until Task Manager is restarted.
 
-**The cause is an off-by-one retry counter.** The function in `TaskManagerDataLayer.dll` that takes the process snapshot treats "failed three times" as success and "succeeded on the third try" as failure. A failed snapshot can end in a "ghost process" with PID 0 and creation time 0. Further down it collides with the real Idle process (also PID 0), the CPU summary task fails with `0x8007139F` and never restarts, and the total chart keeps redrawing its last value. Only Microsoft can fix the DLL; the version installed on 11 November 2026 still has the defect.
+**The cause is an off-by-one retry counter.** The function in `TaskManagerDataLayer.dll` that takes the process snapshot treats "failed three times" as success and "succeeded on the third try" as failure. A failed snapshot can end in a "ghost process" with PID 0 and creation time 0. Further down it collides with the real Idle process (also PID 0), the CPU summary task fails with `0x8007139F` and never restarts, and the total chart keeps redrawing its last value. Only Microsoft can fix the DLL; the newest version, 26300.10248 (on this machine by 9 December 2026), still has the defect.
 
 This repository is the watcher that found it: it detects each freeze, restarts only the frozen Task Manager, and keeps the evidence.
 
@@ -19,7 +19,7 @@ This repository is the watcher that found it: it detects each freeze, restarts o
 | Everyday freeze rate on the new DLL (12 Nov – 4 Dec) | **0.93 per hour** |
 | Automatic Task Manager restarts by the watcher | **491** |
 
-One workstation: Windows 11 Pro 25H2, 32 logical processors. Three DLL versions (9278, 9549, 9974) all have the same defect. The live tally is in `D:\TaskmgrFreezeCaptures\status.json` and `n1-summary.json`.
+One workstation: Windows 11 Pro 25H2, 32 logical processors. Four DLL versions (9278, 9549, 9974, 10248) all have the same defect. The live tally is in `D:\TaskmgrFreezeCaptures\status.json` and `n1-summary.json`.
 
 ## The short version: seven steps from churn to a flat line
 
@@ -173,7 +173,7 @@ These corrections are part of the lesson.
 
 ## Status and open items
 
-- **Unresolved upstream.** Reported as [AA13rk15](https://aka.ms/AA13rk15) on 4 October 2026; corrected material posted on 5 December 2026. Goal 1 on 9974: FAIL (both defects remain). Goal 2: not started.
+- **Unresolved upstream.** Reported as [AA13rk15](https://aka.ms/AA13rk15) on 4 October 2026; corrected material posted on 5 December 2026. Goal 1 on 9974 and 10248: FAIL (both defects remain). Goal 2: not started.
 - **J22 live run:** the unpatched control phase started on 5 December 2026; the patched phase and the 48-hour natural phase have not run yet.
 - **14 native errors outside a freeze** since 9 November need checking one by one.
 - **Higher freeze rate since 25 November** (about 0.43 → 1.18 per hour): cause not analysed.
@@ -216,7 +216,7 @@ A personal diagnostic extension of [ScreenWatcher](https://github.com/bigzeze/Sc
 
 在 Windows 11 上，任务管理器那张大的**总 CPU** 图有时会突然停住，画成一条完全水平的直线，而下面各个逻辑处理器的小图照常跳动。直到重启任务管理器才恢复。
 
-**原因是一个差一的重试计数器。** `TaskManagerDataLayer.dll` 里负责取进程快照的函数，把"失败了三次"当成成功，把"第三次才成功"当成失败。失败的快照末尾可能出现一条 PID 为 0、创建时间为 0 的"幽灵进程"。它在下游和真正的空闲进程（Idle，PID 也是 0）撞车，CPU 汇总任务以 `0x8007139F` 失败且不再重启，总图便一直重画最后一个值。只有微软能修这个 DLL；2026-11-11 装上的新版本仍有同样缺陷。
+**原因是一个差一的重试计数器。** `TaskManagerDataLayer.dll` 里负责取进程快照的函数，把"失败了三次"当成成功，把"第三次才成功"当成失败。失败的快照末尾可能出现一条 PID 为 0、创建时间为 0 的"幽灵进程"。它在下游和真正的空闲进程（Idle，PID 也是 0）撞车，CPU 汇总任务以 `0x8007139F` 失败且不再重启，总图便一直重画最后一个值。只有微软能修这个 DLL；最新的 26300.10248 版（2026-12-09 前已装到本机）仍有同样缺陷。
 
 本仓库就是找出这个问题的监测程序：发现每一次冻结，只重启那个冻住的任务管理器，并保留证据。
 
@@ -229,7 +229,7 @@ A personal diagnostic extension of [ScreenWatcher](https://github.com/bigzeze/Sc
 | 新 DLL 上日常冻结频率（11-12 至 12-04） | **每小时 0.93 次** |
 | 监测程序自动重启任务管理器次数 | **491** |
 
-单台工作站：Windows 11 Pro 25H2，32 个逻辑处理器。三个 DLL 版本（9278、9549、9974）缺陷相同。实时统计见 `D:\TaskmgrFreezeCaptures\status.json` 与 `n1-summary.json`。
+单台工作站：Windows 11 Pro 25H2，32 个逻辑处理器。四个 DLL 版本（9278、9549、9974、10248）缺陷相同。实时统计见 `D:\TaskmgrFreezeCaptures\status.json` 与 `n1-summary.json`。
 
 ## 简明版：从线程翻腾到一条直线的七步
 
@@ -383,7 +383,7 @@ if (attempt == 3) {                  // 出口判断用错了值
 
 ## 现状与未决事项
 
-- **上游未修复。** 2026-10-04 以 [AA13rk15](https://aka.ms/AA13rk15) 上报；2026-12-05 补交了更正材料。9974 上目标一：未通过（两个缺陷都在）。目标二：未开始。
+- **上游未修复。** 2026-10-04 以 [AA13rk15](https://aka.ms/AA13rk15) 上报；2026-12-05 补交了更正材料。9974 和 10248 上目标一：未通过（两个缺陷都在）。目标二：未开始。
 - **J22 现场运行**：未打补丁的对照阶段已于 2026-12-05 开始；打补丁阶段和 48 小时自然阶段尚未进行。
 - **11-09 以来 14 次冻结之外的原生错误**需要逐一核查。
 - **11-25 起冻结频率升高**（约每小时 0.43 → 1.18 次）：原因未分析。
