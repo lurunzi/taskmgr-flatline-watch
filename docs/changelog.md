@@ -29,6 +29,12 @@ The [summary report](summary-20261101.md) gives the whole investigation on one p
 
 The [roadmap](roadmap.md) defines when the flatline problem counts as resolved, gives the status of each workstream, records a critical review of the work so far and lists the next actions in order. Its main finding: the detector flags a candidate only after the total line has been flat for 11–14 seconds, so the "before-first" analysis window lies inside the freeze rather than before it. Task Manager's own ETW provider `Microsoft.Windows.Taskmgr` reports failures with their HRESULT without a debugger; a probe now checks whether `0x8007139F` marks each freeze, before any pixel-based reanalysis.
 
+## J22 live memory-patch run on 26300.10248 inconclusive (13 December 2026)
+
+- **Live run on `df207283` (OS build 26300.10248)**: ran the [J22 in-memory exit-check patch experiment](memory-patch-experiment-20261205.md) against Task Manager PID `69560` (RVA `0x4F450`, `cmp r14d,3` -> 4 in memory only). Unpatched Control 1 (`00:14:17`–`01:14:18Z`, `stress-20261213-001417`, 15.02M thread starts) gave `0` freezes and `0` `0x8007139F`. Patched load (`01:15:51`–`03:13:24Z`, `stress-20261213-011551`, 35.30M thread starts across both 30-min load blocks; interrupted ~2.5 min before block 3 quiet ended by an Orca restart) gave `0` freezes and `0` `0x8007139F`. `revert` at `03:19:15Z` restored PID `69560` to `original`, and an unpatched Control 2 repeat (`03:19:28`–`04:19:29Z`, `stress-20261213-031928`, 18.18M thread starts) again gave `0` freezes and `0` `0x8007139F`.
+- **Verdict and 10248 context**: **inconclusive: 10248 did not freeze under the J17 recipe unpatched** (both controls fell below the 3-freeze minimum, so the patched `0` cannot prove the query fix alone is sufficient). Since `df207283` arrived on 9 December 2026, `daily-monitoring.json` shows `0` native `0x8007139F` errors across 10–13 December (37.28 effective hours); the 6 restarts on 11–12 December were all `trigger_kind: visual` with no saved charts in clean mode, and the last native-triggered restart was `restart-20261209-022957-936523`. The 48 h natural-use phase was not run.
+- **Validation**: `tools\ci-local.ps1` runs 319 tests and all pass (10 skipped, as before).
+
 ## Address-chain table pins the December 2026 DLL (12 December 2026)
 
 - **New build pinned**: `TaskManagerDataLayer.dll` `df207283…7170` (OS build 26300.10248, copy in `D:\TaskmgrFreezeCaptures\fix-verification\dll-df207283`) is now in `AddressChain.BUILDS`. Each of the 15 sites was mapped from `384ee66e` by its public-symbol function (overloads told apart by full signature) plus the same offset inside that function. Every mapped function has the same length in both files and differs only in 0–45 relocated-operand bytes, and every site instruction matches. `_Destroy_range<ProcessDataUnit2>` still steps `0x240`.
@@ -417,6 +423,12 @@ Sources: [Microsoft ProcDump documentation](https://learn.microsoft.com/en-us/sy
 ## 路线图（2026-10-25）
 
 [路线图](roadmap.md#zh)规定平线问题怎样算解决，列出各工作线现状、对已有工作的批判性审查和按顺序的下一步行动。主要发现：检测器在总图已平 11–14 秒后才判为候选，因此"平线前"分析窗口落在冻结期内，而不是冻结之前。任务管理器自带的 ETW 提供程序 `Microsoft.Windows.Taskmgr` 无需调试器即可报告带 HRESULT 的故障；现在先用探测会话检验每次冻结是否都伴随 `0x8007139F`，再决定是否做基于像素的重新分析。
+
+## 26300.10248 上 J22 内存补丁实机实验无法判定（2026 年 12 月 13 日）
+
+- **`df207283`（OS 版本 26300.10248）实机运行**：对任务管理器 PID `69560`（RVA `0x4F450`，仅在内存中将 `cmp r14d,3` 改为 4）执行了 [J22 内存出口判断补丁实验](memory-patch-experiment-20261205.md#zh)。未打补丁对照组 1（`00:14:17`–`01:14:18Z`，`stress-20261213-001417`，1,502 万次线程启动）为 `0` 冻结、`0` 次 `0x8007139F`；打补丁加压（`01:15:51`–`03:13:24Z`，`stress-20261213-011551`，两个 30 分钟加压块共 3,530 万次线程启动；block 3 安静块结束前约 2.5 分钟因 Orca 重启中断）为 `0` 冻结、`0` 次 `0x8007139F`；`03:19:15Z` 执行 `revert` 将 PID `69560` 还原为 `original`，随后复测未打补丁对照组 2（`03:19:28`–`04:19:29Z`，`stress-20261213-031928`，1,818 万次线程启动）仍为 `0` 冻结、`0` 次 `0x8007139F`。
+- **结论与 10248 背景**：**无法判定：10248 未打补丁时在 J17 配方下未发生冻结**（两次对照组均低于至少 3 次冻结的判定门槛，不能据此宣称只修查询就够）。自 2026 年 12 月 9 日 `df207283` 到达以来，`daily-monitoring.json` 在 12 月 10–13 日（37.28 有效小时）记录到 `0` 次原生 `0x8007139F`；12 月 11–12 日的 6 次重启均为 `trigger_kind: visual`（干净模式未留图表），最近一次原生触发重启为 `restart-20261209-022957-936523`。48 小时自然使用阶段本次未运行。
+- **验证**：`tools\ci-local.ps1` 共 319 项，全部通过（与之前一样跳过 10 项）。
 
 ## 地址链表固定 2026 年 12 月的 DLL（2026 年 12 月 12 日）
 

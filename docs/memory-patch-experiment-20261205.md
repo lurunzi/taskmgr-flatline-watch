@@ -14,6 +14,7 @@ Is the `QueryProcessInformation` retry-counter defect enough to cause the freeze
 
 - In both 9549 and 11 November 2026 (`384ee66e`), the loop exit block is `cmp r14d,3` / `jne <publish>`. The counter is 1 to 3 after a real success and 4 after three `STATUS_INFO_LENGTH_MISMATCH` results.
 - The experiment changes the immediate from 3 to 4, one byte:
+  - `df207283` (OS build 26300.10248): RVA `0x4F450` (function `0x4F280` + `0x1D0`)
   - `384ee66e`: RVA `0x4E604` (function `0x4E434` + `0x1D0`)
   - 9549: RVA `0x4BE78`
 - After the change:
@@ -79,9 +80,21 @@ Run from an elevated PowerShell in the repository. The watcher keeps running thr
 
 | Phase | UTC start | UTC end | Evidence folder |
 |---|---|---|---|
-| Control | | | |
-| Patched load | | | |
-| Natural | | | |
+| Control 1 (unpatched) | `2026-12-13T00:14:17Z` | `2026-12-13T01:14:18Z` (+90 s settle) | `D:\TaskmgrFreezeCaptures\stress-20261213-001417` |
+| Patched load (PID 69560) | `2026-12-13T01:15:51Z` | `2026-12-13T03:13:24Z` (interrupted ~2.5 min before block 3 quiet ended) | `D:\TaskmgrFreezeCaptures\stress-20261213-011551` |
+| Control 2 (unpatched repeat) | `2026-12-13T03:19:28Z` | `2026-12-13T04:19:29Z` (+90 s settle) | `D:\TaskmgrFreezeCaptures\stress-20261213-031928` |
+| Natural (48 h) | Not run (out of scope for 13 Dec run) | — | — |
+
+## Result, 13 December 2026
+
+- **Target:** `C:\Windows\System32\TaskManagerDataLayer.dll`, SHA-256 `df207283f42f4727439d75a3f97ed2d4f59b771333317dbb4935a8bd665d7170` (OS build 26300.10248), running in Task Manager PID `69560` (started `2026-12-12T23:28:06Z`). Pre-check `status` reported `original` at RVA `0x4f450`, and watcher `status.json` showed `state: normal`, `dump_running: false`, `native_coverage: ok`.
+- **Control 1 (unpatched, 1 h):** `15,024,192` thread starts (`8,343.5/s`) in the 30 min load block, `0` freezes, `0` `0x8007139F` errors (`stress-20261213-001417\receipt.json`).
+- **Patched load (2 h planned):** `follow` patched PID `69560` at `01:15:50Z` (`original` -> `patched`, `wrote: true`), confirmed by `status` at `01:15:51Z`. Both 30 min load blocks (`17,707,136` and `17,590,656` thread starts; `35,297,792` total across 1.0 h of load) and block 1 quiet (30 min) completed with `0` freezes and `0` `0x8007139F` errors (`stress-20261213-011551\progress.json`). An Orca restart at `03:13:24Z` stopped the runner ~2.5 min before block 3 quiet ended (so no final `receipt.json` was written).
+- **Revert:** `revert` at `03:19:15Z` restored PID `69560` (`patched` -> `original`, `wrote: true`), confirmed `original` by `status` (`memory-patch\j22-20261213\05-revert.log`, `05-status-after.log`, `memory-patch\patch-log.jsonl`).
+- **Control 2 (unpatched repeat, 1 h):** `18,180,736` thread starts (`10,098.4/s`) in the 30 min load block, `0` freezes, `0` `0x8007139F` errors (`stress-20261213-031928\receipt.json`). Across all phases PID `69560` stayed alive without restarts and the native listener remained active (`provider_event_count` rose from `8,924` to `83,589`).
+- **Broader 26300.10248 context (since 9 December 2026):** `daily-monitoring.json` records `0` native `0x8007139F` errors on 10, 11, 12, and 13 December (`37.28` effective monitoring hours). The last native-triggered restart was `restart-20261209-022957-936523` (before `df207283` was written at `2026-12-09T05:00:54Z`). The 6 restarts on 11–12 December (`restart-20261211-*`, `restart-20261212-*`) were all `trigger_kind: visual` with no native `0x8007139F`; because clean restart-only mode saves no charts, whether those were real freezes is unknown.
+- **Verdict:** **inconclusive: 10248 did not freeze under the J17 recipe unpatched.** Both unpatched controls gave `0` freezes (below the decision rule's minimum of 3), so a patched `0` cannot be read as "query fix sufficient". Hypothesis to investigate separately (not proved): on 26300.10248 the `QueryProcessInformation` defect remains, but the downstream freeze chain or its native error no longer triggers under the J17 thread-churn recipe.
+- **Evidence:** `D:\TaskmgrFreezeCaptures\stress-20261213-001417`, `D:\TaskmgrFreezeCaptures\stress-20261213-011551`, `D:\TaskmgrFreezeCaptures\stress-20261213-031928`, `D:\TaskmgrFreezeCaptures\memory-patch\j22-20261213\`, `D:\TaskmgrFreezeCaptures\memory-patch\patch-log.jsonl`. The 48 h natural-use phase was not run.
 
 ---
 
@@ -101,6 +114,7 @@ Run from an elevated PowerShell in the repository. The watcher keeps running thr
 
 - 9549 和 2026-11-11 的 `384ee66e` 里，循环出口都是 `cmp r14d,3` / `jne <交出快照>`。真正成功时计数器为 1 到 3，三次 `STATUS_INFO_LENGTH_MISMATCH` 之后为 4。
 - 实验把立即数从 3 改成 4，只改一个字节：
+  - `df207283`（系统版本 26300.10248）：RVA `0x4F450`（函数 `0x4F280` + `0x1D0`）
   - `384ee66e`：RVA `0x4E604`（函数 `0x4E434` + `0x1D0`）
   - 9549：RVA `0x4BE78`
 - 改后：
@@ -159,3 +173,14 @@ Run from an elevated PowerShell in the repository. The watcher keeps running thr
 ## 时段登记
 
 时段登记表见英文部分，运行时只在那里填写。
+
+## 实机结果，2026 年 12 月 13 日
+
+- **目标：** `C:\Windows\System32\TaskManagerDataLayer.dll`，SHA-256 `df207283f42f4727439d75a3f97ed2d4f59b771333317dbb4935a8bd665d7170`（系统版本 26300.10248），运行于任务管理器 PID `69560`（启动于 `2026-12-12T23:28:06Z`）。预检 `status` 报 RVA `0x4f450` 为 `original`，监测器 `status.json` 显示 `state: normal`、`dump_running: false`、`native_coverage: ok`。
+- **对照组 1（未打补丁，1 小时）：** 30 分钟加压块完成 `15,024,192` 次线程启动（`8,343.5/s`），冻结 `0` 次，`0x8007139F` 为 `0` 次（`stress-20261213-001417\receipt.json`）。
+- **打补丁加压（计划 2 小时）：** `follow` 于 `01:15:50Z` 对 PID `69560` 打补丁（`original` -> `patched`，`wrote: true`），`01:15:51Z` 的 `status` 确认。两个 30 分钟加压块（`17,707,136` 与 `17,590,656` 次线程启动，1.0 小时负载共 `35,297,792` 次）和 block 1 安静块（30 分钟）全部完成，冻结 `0` 次，`0x8007139F` 为 `0` 次（`stress-20261213-011551\progress.json`）。`03:13:24Z` Orca 重启中断了后台脚本，距 block 3 安静块结束差约 2.5 分钟（未生成最终 `receipt.json`）。
+- **还原：** `03:19:15Z` 执行 `revert` 将 PID `69560` 还原（`patched` -> `original`，`wrote: true`），随后 `status` 确认为 `original`（`memory-patch\j22-20261213\05-revert.log`、`05-status-after.log`、`memory-patch\patch-log.jsonl`）。
+- **对照组 2（未打补丁复测，1 小时）：** 30 分钟加压块完成 `18,180,736` 次线程启动（`10,098.4/s`），冻结 `0` 次，`0x8007139F` 为 `0` 次（`stress-20261213-031928\receipt.json`）。全程 PID `69560` 无重启，原生监听保持活跃（`provider_event_count` 从 `8,924` 增至 `83,589`）。
+- **26300.10248 同期背景（自 12 月 9 日起）：** `daily-monitoring.json` 在 12 月 10、11、12、13 日（共 `37.28` 有效监测小时）记录到 `0` 次原生 `0x8007139F`。最近一次原生触发重启是 `restart-20261209-022957-936523`（早于 `df207283` 写入时间 `2026-12-09T05:00:54Z`）。12 月 11–12 日的 6 次重启（`restart-20261211-*`、`restart-20261212-*`）均为 `trigger_kind: visual` 且无原生 `0x8007139F`；由于干净仅重启模式不保存图表，这些是否为真冻结未知。
+- **结论：** **无法判定：10248 未打补丁时在 J17 配方下未发生冻结（inconclusive: 10248 did not freeze under the J17 recipe unpatched）。** 两次未打补丁对照组均为 `0` 次冻结（低于判定规则的至少 3 次门槛），因此不能把打补丁后的 `0` 次解读为「只修查询就够」。待另行验证的假设（尚未证实）：26300.10248 上 `QueryProcessInformation` 缺陷仍在，但下游冻结链或其原生错误在 J17 线程增减配方下不再触发。
+- **证据：** `D:\TaskmgrFreezeCaptures\stress-20261213-001417`、`D:\TaskmgrFreezeCaptures\stress-20261213-011551`、`D:\TaskmgrFreezeCaptures\stress-20261213-031928`、`D:\TaskmgrFreezeCaptures\memory-patch\j22-20261213\`、`D:\TaskmgrFreezeCaptures\memory-patch\patch-log.jsonl`。48 小时自然使用阶段本次未运行。
