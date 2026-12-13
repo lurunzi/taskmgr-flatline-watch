@@ -29,6 +29,12 @@ The [summary report](summary-20261101.md) gives the whole investigation on one p
 
 The [roadmap](roadmap.md) defines when the flatline problem counts as resolved, gives the status of each workstream, records a critical review of the work so far and lists the next actions in order. Its main finding: the detector flags a candidate only after the total line has been flat for 11–14 seconds, so the "before-first" analysis window lies inside the freeze rather than before it. Task Manager's own ETW provider `Microsoft.Windows.Taskmgr` reports failures with their HRESULT without a debugger; a probe now checks whether `0x8007139F` marks each freeze, before any pixel-based reanalysis.
 
+## Clean restart mode keeps the charts behind a chart-only trigger (13 December 2026)
+
+- **Why**: since DLL 26300.10248 arrived on 9 December 2026 there have been no native `0x8007139F` errors, but the watcher made 6 chart-only (`trigger_kind: visual`) restarts on 11 and 12 December. Clean restart mode saved only `event.json`, so whether those were real freezes could not be checked.
+- **Change**: in clean restart mode, a chart-only trigger now writes the first, middle and last total/per-core chart pairs from the 30 s it was judged on (`NN-total.png`, `NN-cores.png`, 6 small PNGs) and `charts.json` with every frame's detector verdict (state, tail height and spread, system CPU, core change). `event.json` lists them under `charts`. A trigger backed by a native error still saves nothing extra. A write failure is recorded in `charts.error` and never delays the restart.
+- **Validation**: `tools\ci-local.ps1` runs 319 tests and all pass (10 skipped).
+
 ## J22 live memory-patch run on 26300.10248 inconclusive (13 December 2026)
 
 - **Live run on `df207283` (OS build 26300.10248)**: ran the [J22 in-memory exit-check patch experiment](memory-patch-experiment-20261205.md) against Task Manager PID `69560` (RVA `0x4F450`, `cmp r14d,3` -> 4 in memory only). Unpatched Control 1 (`00:14:17`–`01:14:18Z`, `stress-20261213-001417`, 15.02M thread starts) gave `0` freezes and `0` `0x8007139F`. Patched load (`01:15:51`–`03:13:24Z`, `stress-20261213-011551`, 35.30M thread starts across both 30-min load blocks; interrupted ~2.5 min before block 3 quiet ended by an Orca restart) gave `0` freezes and `0` `0x8007139F`. `revert` at `03:19:15Z` restored PID `69560` to `original`, and an unpatched Control 2 repeat (`03:19:28`–`04:19:29Z`, `stress-20261213-031928`, 18.18M thread starts) again gave `0` freezes and `0` `0x8007139F`.
@@ -423,6 +429,12 @@ Sources: [Microsoft ProcDump documentation](https://learn.microsoft.com/en-us/sy
 ## 路线图（2026-10-25）
 
 [路线图](roadmap.md#zh)规定平线问题怎样算解决，列出各工作线现状、对已有工作的批判性审查和按顺序的下一步行动。主要发现：检测器在总图已平 11–14 秒后才判为候选，因此"平线前"分析窗口落在冻结期内，而不是冻结之前。任务管理器自带的 ETW 提供程序 `Microsoft.Windows.Taskmgr` 无需调试器即可报告带 HRESULT 的故障；现在先用探测会话检验每次冻结是否都伴随 `0x8007139F`，再决定是否做基于像素的重新分析。
+
+## 干净仅重启模式保存看图触发所依据的图表（2026 年 12 月 13 日）
+
+- **原因**：2026 年 12 月 9 日装上 26300.10248 版 DLL 以来没有出现原生 `0x8007139F`，但监测程序在 12 月 11、12 日做了 6 次只靠看图（`trigger_kind: visual`）的重启。干净仅重启模式只存 `event.json`，无法核对这些是不是真冻结。
+- **改动**：干净仅重启模式下，只靠看图触发时，保存判定所依据的 30 秒里第一、中间、最后三组总图与单核图（`NN-total.png`、`NN-cores.png`，共 6 张小图），并写 `charts.json`，记录每一帧的检测结论（状态、曲线高度与起伏、系统 CPU、单核变化）。`event.json` 在 `charts` 下列出这些文件。有原生报错印证的触发仍不额外保存。写入失败记在 `charts.error`，不会拖慢重启。
+- **验证**：`tools\ci-local.ps1` 共 319 项，全部通过（跳过 10 项）。
 
 ## 26300.10248 上 J22 内存补丁实机实验无法判定（2026 年 12 月 13 日）
 

@@ -1293,6 +1293,10 @@ class Monitor:
             record['native_event_qpc'] = native_error.get('timestamp_qpc')
         if corroboration_seconds is not None:
             record['visual_corroboration_seconds'] = round(corroboration_seconds, 1)
+        if self.clean_restart and trigger_kind == 'visual':
+            # Without a native error a visual trigger may be a false positive, so keep
+            # the charts it was judged on. Evidence only: never delays the restart.
+            record['charts'] = self.save_visual_charts(folder, list(self.frames))
         write_json(folder/'event.json',record)
         self.capture_load(folder)
         self.last_capture = time.monotonic()
@@ -1314,6 +1318,27 @@ class Monitor:
                                             args=(folder,record,frames,observation),daemon=False)
         self.dump_thread.start()
         self.publish('recovering',taskmgr_pid=sample['pid'])
+
+    def save_visual_charts(self, folder, frames):
+        """Write the first, middle and last chart pairs plus every frame's verdict."""
+        try:
+            if not frames:
+                return {'saved': 0}
+            keep = sorted({0, len(frames)//2, len(frames)-1})
+            files = []
+            for i in keep:
+                for key, data in frames[i]['images'].items():
+                    name = f'{i:02d}-{key}.png'
+                    (folder/name).write_bytes(data)
+                    files.append(name)
+            write_json(folder/'charts.json', {
+                'schema_version': 1,
+                'frames': [{'index': i, 'timestamp': f['timestamp'], 'qpc': f['qpc'],
+                            'saved': i in keep, 'result': f['result']}
+                           for i, f in enumerate(frames)]})
+            return {'saved': len(keep), 'files': files, 'verdicts': 'charts.json'}
+        except Exception as exc:
+            return {'error': repr(exc)}
 
     def capture_load(self, folder):
         # Evidence only: a probe failure must never delay or block recovery.

@@ -171,7 +171,7 @@ class CaptureFlowTests(unittest.TestCase):
             self.assertEqual(monitor.capture_result,'recovered')
             self.assertIsNone(monitor.retry)
 
-    def test_clean_restart_writes_only_event_json(self):
+    def test_clean_restart_visual_trigger_keeps_charts(self):
         with tempfile.TemporaryDirectory() as directory,              patch.object(watch,'OUTPUT',Path(directory)),              patch.object(watch.time,'monotonic',return_value=1000) as clock,              patch.object(watch,'write_dump') as dump,              patch.object(watch,'restart_taskmgr',return_value={'status':'restarted','new_pid':9876}) as restart:
             monitor=watch.Monitor(light_etw=True,clean_restart=True)
             self.assertTrue(monitor.restart_only)
@@ -188,7 +188,16 @@ class CaptureFlowTests(unittest.TestCase):
             restart.assert_called_once_with(4321,123)
             dump.assert_not_called()
             event=Path(monitor.last_event)
-            self.assertEqual(sorted(p.name for p in event.iterdir()),['event.json'])
+            # A visual-only trigger keeps the charts it was judged on: first, middle, last.
+            self.assertEqual(sorted(p.name for p in event.iterdir()),
+                             ['00-cores.png','00-total.png','08-cores.png','08-total.png',
+                              '15-cores.png','15-total.png','charts.json','event.json'])
+            record=json.loads((event/'event.json').read_text(encoding='utf-8'))
+            self.assertEqual(record['trigger_kind'],'visual')
+            self.assertEqual(record['charts']['saved'],3)
+            charts=json.loads((event/'charts.json').read_text(encoding='utf-8'))
+            self.assertEqual(len(charts['frames']),16)
+            self.assertEqual(charts['frames'][-1]['result']['state'],'suspect')
             self.assertEqual(monitor.state['load_probe'],{'state':'disabled'})
             self.assertTrue(monitor.state['clean_restart'])
 
