@@ -49,6 +49,16 @@ No same-incident continuous address lineage from the anomalous query buffer thro
 
 The two small benchmark batches reporting 3/20 and 2/20 E_OUTOFMEMORY returns were separate runs, not identical-run conflicting results. Their HRESULT-only output does not identify each invocation's internal path, measure retry exhaustion, or establish unique Git/conhost causation. Repeated normal controls remain necessary for application-level attribution.
 
+## After the 9 December 2026 update: the defect still fires, the freeze stopped
+
+Reviewed 13 December 2026.
+
+- **What changed**: at 05:00 UTC on 9 December 2026 Windows Update replaced `ntoskrnl.exe`, `ntdll.dll`, `Taskmgr.exe` and `TaskManagerDataLayer.dll` together (OS build 26200 to 26300.10248; DLL `df207283…7170`). The last native-error freeze was at 02:29 UTC that day (`restart-20261209-022957-936523`). From 10 to 13 December, `daily-monitoring.json` records 0 native `0x8007139F` errors in 46 effective monitoring hours. Daily confirmed freezes from 5 to 9 December were 17, 4, 7, 3 and 1.
+- **Not caused by this project**: the only injection into Task Manager in this period was the J22 one-byte patch, from 01:15 to 03:19 UTC on 13 December, which `patch-log.jsonl` records and which a Task Manager restart discards. The freezes had stopped four days earlier. The watcher only captures the screen and listens to events.
+- **The query defect is unchanged and still fires**: on 10248, `QueryProcessInformation` disassembles instruction-for-instruction the same as on 9974. Goal 1 (9 December) and the offline exit-patch check (12 December) both reproduce both defects. A 120-second real-kernel run under thread churn on the installed kernel and DLL (`fix-verification\real-kernel-df207283-20261213`) ran 4,209 queries: 14 exhausted queries returned `S_OK` and published their buffer, 11 of them with a PID 0 ghost record, and 477 third-call successes were rejected. Steps 1 to 4 of the chain still happen several times a minute.
+- **The downstream chain no longer ends in a freeze**: under the J17 thread-churn recipe, which froze about 9 times an hour on 9974, 10248 gave 0 freezes and 0 native errors in two unpatched controls and the patched phase of J22 (13 December, `memory-patch\j22-20261213`). So steps 5 and 6 (the identity clash with Idle, `0x8007139F`, the summary task stopping) changed. Which binary changed them, `Taskmgr.exe` or the aggregation code in the DLL, is not established. `CreateAggregatorsForNewEntities` has the same length in both builds and differs in only 22 bytes, which look like relocated operands; that points to `Taskmgr.exe`, but this is inference.
+- **Open**: 6 chart-only restarts on 11 and 12 December could not be checked because clean restart mode kept no charts; since 13 December it does. A ghost record still reaches the model, so other consumers of the process list may still see a PID 0 / CreateTime 0 entry.
+
 ## Operational decisions
 
 - Keep automatic recovery as a mitigation. The 30-second visual confirmation is not a native defect diagnosis.
@@ -94,6 +104,16 @@ The two small benchmark batches reporting 3/20 and 2/20 E_OUTOFMEMORY returns we
 尚未捕获同一次现场从异常查询缓冲区经转换、缓存发布到聚合失败与图表冻结的连续地址来源。字段相同和时间相近都不够。Q456 反驳的是“必然产生零身份尾”，并不能证明其非零尾就是完整有效快照，或以后绝无异常。
 
 报告 3/20 与 2/20 内存不足返回的两个小样本属于不同轮次，并非同次数据矛盾。只记录返回码不能辨识每次内部路径，不能测定重试耗尽率，也不能证明 Git／conhost 为唯一诱因。应用归因仍需要反复的正常对照。
+
+## 2026 年 12 月 9 日更新之后：缺陷照样触发，冻结停了
+
+复核日期为 2026 年 12 月 13 日。
+
+- **变了什么**：2026 年 12 月 9 日 05:00 UTC，Windows 更新同时替换了 `ntoskrnl.exe`、`ntdll.dll`、`Taskmgr.exe` 和 `TaskManagerDataLayer.dll`（OS 版本从 26200 升到 26300.10248；DLL `df207283…7170`）。最后一次带原生错误的冻结在当天 02:29 UTC（`restart-20261209-022957-936523`）。12 月 10 日到 13 日，`daily-monitoring.json` 在 46 个有效监测小时里记录到 0 次原生 `0x8007139F`。12 月 5 日到 9 日每天确认的冻结依次是 17、4、7、3、1 次。
+- **不是本项目造成的**：这段时间唯一一次注入任务管理器的是 J22 的一字节补丁，时间是 12 月 13 日 01:15 到 03:19 UTC，`patch-log.jsonl` 有记录，任务管理器一重启就消失。冻结早在四天前就停了。监测程序只截屏和监听事件。
+- **查询缺陷没变，而且照样触发**：10248 上 `QueryProcessInformation` 的反汇编与 9974 逐条指令相同。目标一（12 月 9 日）和离线出口补丁核对（12 月 12 日）都复现了两个缺陷。在当前内核和 DLL 上、线程频繁创建销毁的条件下做了 120 秒真实内核测试（`fix-verification\real-kernel-df207283-20261213`），共 4,209 次查询：14 次三次都失败却返回 `S_OK` 并交出缓冲区，其中 11 次带 PID 0 幽灵记录；477 次第三次成功被拒。因果链第 1 到 4 步每分钟仍发生多次。
+- **后半段不再以冻结结束**：J17 线程压力方案在 9974 上大约每小时冻 9 次；12 月 13 日 J22 的两轮未打补丁对照和打补丁阶段（`memory-patch\j22-20261213`）在 10248 上都是 0 次冻结、0 次原生错误。所以第 5、6 步（与 Idle 撞号、`0x8007139F`、汇总任务停止）变了。改动在 `Taskmgr.exe` 还是 DLL 的聚合代码里，尚未确定。`CreateAggregatorsForNewEntities` 在两版中长度相同，只差 22 个字节，看起来是重定位的操作数，这指向 `Taskmgr.exe`，但只是推断。
+- **未决**：12 月 11、12 日有 6 次只靠看图的重启，因为干净仅重启模式没存图，无法核对；从 12 月 13 日起会存图。幽灵记录仍会进入数据模型，其他读取进程列表的地方可能仍会看到 PID 0、CreateTime 0 的条目。
 
 ## 运行决策
 

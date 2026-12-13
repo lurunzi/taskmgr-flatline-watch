@@ -175,7 +175,7 @@ These corrections are part of the lesson.
 
 ## Status and open items
 
-- **Unresolved upstream.** Reported as [AA13rk15](https://aka.ms/AA13rk15) on 4 October 2026; corrected material posted on 5 December 2026. Goal 1 on 9974 and 10248: FAIL (both defects remain). Goal 2: not started.
+- **Unresolved upstream.** Reported as [AA13rk15](https://aka.ms/AA13rk15) on 4 October 2026; corrected material posted on 5 December 2026. Goal 1 on 9974 and 10248: FAIL (both defects remain). Goal 2: not started. Since the 9 December 2026 update, the defect still fires but no freeze has followed ([details](docs/investigation-status.md)).
 - **J22 live run:** the unpatched control phase started on 5 December 2026; the patched phase and the 48-hour natural phase have not run yet.
 - **14 native errors outside a freeze** since 9 November need checking one by one.
 - **Higher freeze rate since 25 November** (about 0.43 → 1.18 per hour): cause not analysed.
@@ -387,7 +387,7 @@ if (attempt == 3) {                  // 出口判断用错了值
 
 ## 现状与未决事项
 
-- **上游未修复。** 2026-10-04 以 [AA13rk15](https://aka.ms/AA13rk15) 上报；2026-12-05 补交了更正材料。9974 和 10248 上目标一：未通过（两个缺陷都在）。目标二：未开始。
+- **上游未修复。** 2026-10-04 以 [AA13rk15](https://aka.ms/AA13rk15) 上报；2026-12-05 补交了更正材料。9974 和 10248 上目标一：未通过（两个缺陷都在）。目标二：未开始。2026-12-09 更新之后，缺陷照样触发，但再没有引起冻结（[详情](docs/investigation-status.md#zh)）。
 - **J22 现场运行**：未打补丁的对照阶段已于 2026-12-05 开始；打补丁阶段和 48 小时自然阶段尚未进行。
 - **11-09 以来 14 次冻结之外的原生错误**需要逐一核查。
 - **11-25 起冻结频率升高**（约每小时 0.43 → 1.18 次）：原因未分析。

@@ -29,6 +29,10 @@ The [summary report](summary-20261101.md) gives the whole investigation on one p
 
 The [roadmap](roadmap.md) defines when the flatline problem counts as resolved, gives the status of each workstream, records a critical review of the work so far and lists the next actions in order. Its main finding: the detector flags a candidate only after the total line has been flat for 11–14 seconds, so the "before-first" analysis window lies inside the freeze rather than before it. Task Manager's own ETW provider `Microsoft.Windows.Taskmgr` reports failures with their HRESULT without a debugger; a probe now checks whether `0x8007139F` marks each freeze, before any pixel-based reanalysis.
 
+## The 9 December update stopped the freezes, not the defect (13 December 2026)
+
+- `docs/investigation-status.md` has a new section: since the 9 December 2026 update (OS build 26300.10248) there have been 0 native `0x8007139F` errors in 46 effective hours and 0 freezes under the J17 recipe, while a 120-second real-kernel run still gave 14 exhausted `S_OK` queries (11 with a ghost record) and 477 rejected third-call successes. The change is downstream of the query; this project did not cause it. The README status line links to it.
+
 ## Clean restart mode keeps the charts behind a chart-only trigger (13 December 2026)
 
 - **Why**: since DLL 26300.10248 arrived on 9 December 2026 there have been no native `0x8007139F` errors, but the watcher made 6 chart-only (`trigger_kind: visual`) restarts on 11 and 12 December. Clean restart mode saved only `event.json`, so whether those were real freezes could not be checked.
@@ -429,6 +433,10 @@ Sources: [Microsoft ProcDump documentation](https://learn.microsoft.com/en-us/sy
 ## 路线图（2026-10-25）
 
 [路线图](roadmap.md#zh)规定平线问题怎样算解决，列出各工作线现状、对已有工作的批判性审查和按顺序的下一步行动。主要发现：检测器在总图已平 11–14 秒后才判为候选，因此"平线前"分析窗口落在冻结期内，而不是冻结之前。任务管理器自带的 ETW 提供程序 `Microsoft.Windows.Taskmgr` 无需调试器即可报告带 HRESULT 的故障；现在先用探测会话检验每次冻结是否都伴随 `0x8007139F`，再决定是否做基于像素的重新分析。
+
+## 12 月 9 日更新止住了冻结，没修缺陷（2026 年 12 月 13 日）
+
+- `docs/investigation-status.md` 新增一节：2026 年 12 月 9 日更新（OS 版本 26300.10248）以后，46 个有效小时内原生 `0x8007139F` 为 0 次，J17 方案下冻结为 0 次；而 120 秒真实内核测试仍有 14 次耗尽却返回 `S_OK`（11 次带幽灵记录），477 次第三次成功被拒。改动在查询之后的环节，不是本项目造成的。README 的状态一行链接到这里。
 
 ## 干净仅重启模式保存看图触发所依据的图表（2026 年 12 月 13 日）
 
