@@ -1,6 +1,8 @@
 <a id="en"></a>
 
-**English** · [中文](#zh) · The English version governs.
+**English** · [中文](#zh)
+
+English is the controlling version.
 
 # Why Task Manager's total CPU chart freezes into a flat line
 
@@ -210,7 +212,9 @@ A personal diagnostic extension of [ScreenWatcher](https://github.com/bigzeze/Sc
 
 <a id="zh"></a>
 
-[English](#en) · **中文** · 以英文为准。
+[English](#en) · **中文**
+
+以英文为准。
 
 # 任务管理器总 CPU 图为什么会冻成一条直线
 
