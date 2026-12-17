@@ -388,6 +388,9 @@ class Monitor:
         # The native fast trigger only listens to Taskmgr's own error provider.
         self.realtime = RealtimeConsumer() if (light_etw or self.clean_restart) else None
         if self.realtime:
+            # First occurrence of every Taskmgr failure, so a chart that dies
+            # without 0x8007139F can still be traced to its file and line.
+            self.realtime.error_log_path = self.output/'taskmgr-errors.jsonl'
             self.realtime.register_goal_callbacks(
                 on_process_start=self.goal_manager.on_process_start,
                 on_datasource2_821_error=self.goal_manager.on_datasource2_821_error,

@@ -33,6 +33,12 @@ The [roadmap](roadmap.md) defines when the flatline problem counts as resolved, 
 
 - `docs/investigation-status.md` has a new section: since the 9 December 2026 update (OS build 26300.10248) there have been 0 native `0x8007139F` errors in 46 effective hours and 0 freezes under the J17 recipe, while a 120-second real-kernel run still gave 14 exhausted `S_OK` queries (11 with a ghost record) and 477 rejected third-call successes. The change is downstream of the query; this project did not cause it. The README status line links to it.
 
+## First occurrence of every Taskmgr failure is logged (17 December 2026)
+
+- **Why**: on 17 December 2026 the GPU 0 thumbnail drew nothing while it read 95 %. A task that dies reports its failure once, at the moment it dies, and the realtime consumer only acted on `0x8007139F`, so the cause of a chart that dies for another reason was lost. A 60 s Error-level capture afterwards showed no GPU data source failure, which is expected once the failure has passed.
+- **Change**: the realtime consumer, already subscribed to `Microsoft.Windows.Taskmgr`, now appends the first occurrence of each (Taskmgr PID, module, file, line, HRESULT) of an Error-level WIL failure to `D:\TaskmgrFreezeCaptures\taskmgr-errors.jsonl`, at most 2000 keys per watcher run. No extra trace session and no extra capture.
+- **Validation**: `tools\ci-local.ps1` runs 321 tests and all pass (10 skipped). After restarting the watcher, the file held 12 rows for the new Taskmgr instance, matching `tracerpt` output for the same provider.
+
 ## Clean restart mode keeps the charts behind a chart-only trigger (13 December 2026)
 
 - **Why**: since DLL 26300.10248 arrived on 9 December 2026 there have been no native `0x8007139F` errors, but the watcher made 6 chart-only (`trigger_kind: visual`) restarts on 11 and 12 December. Clean restart mode saved only `event.json`, so whether those were real freezes could not be checked.

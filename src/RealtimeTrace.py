@@ -7,6 +7,7 @@ via Win32 real-time ETW API. Filters specifically for:
 Excludes high-volume NetworkUtilizationRefresh events using EVENT_FILTER_TYPE_EVENT_NAME.
 """
 import ctypes
+import json
 from collections import deque
 from ctypes import wintypes
 import os
@@ -24,6 +25,9 @@ from ProcessTrace import qpc, frequency, session_exists
 TASKMGR_GUID = '{2e635d8e-1107-4555-9319-32eeb895aaae}'
 SIGNATURE_HRESULT_BYTES = b'\x9f\x13\x07\x80'  # 0x8007139F in little-endian
 SIGNATURE_MODULE_BYTES = b'TaskManagerDataLayer.dll'
+# WIL failure payload: hresult(u32) fileName(ansi\0) lineNumber(u32) module(ansi\0)
+WIL_FAILURE_RE = re.compile(rb'(.{4})([\x20-\x7e]*)\x00(.{4})([\x20-\x7e]+\.(?:dll|exe))\x00', re.S)
+ERROR_LOG_LIMIT = 2000
 DEFAULT_SESSION_NAME = 'TaskmgrRealtime-Live'
 EVENT_FILTER_TYPE_EVENT_NAME = 0x80000400
 
@@ -326,6 +330,8 @@ class RealtimeConsumer:
         self.on_process_start = None
         self.on_datasource2_821_error = None
         self.on_native_error_0x8007139F = None
+        self.error_log_path = None
+        self._error_keys = set()
 
     def register_goal_callbacks(self, on_process_start=None, on_datasource2_821_error=None, on_native_error_0x8007139F=None):
         self.on_process_start = on_process_start
@@ -338,6 +344,7 @@ class RealtimeConsumer:
                 return
             self.target_pid = pid
             self.pending_native_error = None
+            self._error_keys = set()
             self.heartbeat_events.clear()
             self.last_heartbeat_mono = None
             self.provider_event_count = 0
@@ -537,6 +544,10 @@ class RealtimeConsumer:
 
             raw = bytes((ctypes.c_char * u_len).from_address(record.UserData))
 
+            level = getattr(getattr(hdr, 'EventDescriptor', None), 'Level', None)
+            if isinstance(level, int) and level <= 2:
+                self.log_first_failure(raw, pid, event_utc)
+
             # 1. Check for 0x8007139F native freeze error
             if SIGNATURE_HRESULT_BYTES in raw and SIGNATURE_MODULE_BYTES in raw:
                 event_info = {
@@ -599,6 +610,28 @@ class RealtimeConsumer:
         except Exception:
             with self.lock:
                 self.callback_error_count += 1
+
+    def log_first_failure(self, raw, pid, event_utc):
+        """Append the first occurrence of each (module, file, line, hresult) per Taskmgr PID."""
+        path = self.error_log_path
+        match = WIL_FAILURE_RE.search(raw)
+        if not path or not match:
+            return
+        hresult = struct.unpack('<I', match.group(1))[0]
+        line = struct.unpack('<I', match.group(3))[0]
+        entry = {'utc': event_utc, 'pid': pid, 'hresult': f'0x{hresult:08X}',
+                 'file': match.group(2).decode('ascii'), 'line': line,
+                 'module': match.group(4).decode('ascii')}
+        key = (pid, entry['module'], entry['file'], line, hresult)
+        with self.lock:
+            if key in self._error_keys or len(self._error_keys) >= ERROR_LOG_LIMIT:
+                return
+            self._error_keys.add(key)
+        try:
+            with Path(path).open('a', encoding='utf-8') as stream:
+                stream.write(json.dumps(entry) + '\n')
+        except OSError:
+            pass
 
     def _run_consumer(self):
         st = None
